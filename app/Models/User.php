@@ -15,6 +15,7 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'role', 
     ];
 
     protected $hidden = [
@@ -28,5 +29,15 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function isPanitia(): bool
+    {
+        return $this->role === 'panitia';
+    }
+
+    public function isPeserta(): bool
+    {
+        return $this->role === 'peserta';
     }
 }
