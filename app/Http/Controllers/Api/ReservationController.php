@@ -70,30 +70,10 @@ class ReservationController extends Controller
 
         try {
             $reservasi = DB::transaction(function () use ($userId, $event, $validated) {
-                // 1. Kunci baris user agar request bersamaan tidak bisa tembus batas 2 tiket
+                // 1. Kunci baris user agar request bersamaan dari akun sama tidak tembus batas 2 tiket
                 User::where('id', $userId)->lockForUpdate()->first();
 
-                // 2. Hitung total tiket aktif (reservasi aktif belum expired + tiket valid/terpakai) pada event ini
-                $jumlahReservasiAktif = (int) Reservasi::where('user_id', $userId)
-                    ->where('event_id', $event->id)
-                    ->where('status', 'aktif')
-                    ->where('expires_at', '>', now())
-                    ->sum('jumlah');
-
-                $jumlahTiketDimiliki = Tiket::where('user_id', $userId)
-                    ->where('event_id', $event->id)
-                    ->whereIn('status', ['valid', 'terpakai'])
-                    ->count();
-
-                $totalDimiliki = $jumlahReservasiAktif + $jumlahTiketDimiliki;
-
-                if (($totalDimiliki + $validated['jumlah']) > 2) {
-                    throw ValidationException::withMessages([
-                        'jumlah' => ["Batas maksimal 2 tiket per akun untuk event ini terlampaui (saat ini memiliki/menahan {$totalDimiliki} tiket)."],
-                    ]);
-                }
-
-                // 3. Kunci baris kategori_tiket (SELECT ... FOR UPDATE)
+                // 2. Kunci baris kategori_tiket SEBELUM query SELECT lain membuka snapshot MVCC
                 $kategoriTiket = KategoriTiket::where('event_id', $event->id)
                     ->where('id', $validated['kategori_tiket_id'])
                     ->lockForUpdate()
@@ -105,8 +85,30 @@ class ReservationController extends Controller
                     ]);
                 }
 
-                // 4. Hitung sisa kuota dinamis: kuota - (tiket valid/terpakai + reservasi aktif)
-                $sisaKuota = $kategoriTiket->hitungSisaKuota();
+                // 3. Hitung total tiket aktif milik user pada event ini (menggunakan locking read)
+                $jumlahReservasiAktif = (int) Reservasi::where('user_id', $userId)
+                    ->where('event_id', $event->id)
+                    ->where('status', 'aktif')
+                    ->where('expires_at', '>', now())
+                    ->lockForUpdate()
+                    ->sum('jumlah');
+
+                $jumlahTiketDimiliki = Tiket::where('user_id', $userId)
+                    ->where('event_id', $event->id)
+                    ->whereIn('status', ['valid', 'terpakai'])
+                    ->lockForUpdate()
+                    ->count();
+
+                $totalDimiliki = $jumlahReservasiAktif + $jumlahTiketDimiliki;
+
+                if (($totalDimiliki + $validated['jumlah']) > 2) {
+                    throw ValidationException::withMessages([
+                        'jumlah' => ["Batas maksimal 2 tiket per akun untuk event ini terlampaui (saat ini memiliki/menahan {$totalDimiliki} tiket)."],
+                    ]);
+                }
+
+                // 4. Hitung sisa kuota dinamis dengan current read (anti-snapshot lama)
+                $sisaKuota = $kategoriTiket->hitungSisaKuotaLocked();
 
                 if ($sisaKuota < $validated['jumlah']) {
                     throw ValidationException::withMessages([

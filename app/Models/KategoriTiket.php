@@ -45,4 +45,21 @@ class KategoriTiket extends Model
 
         return max(0, $this->kuota - ($tiketTerpakai + $reservasiAktif));
     }
+
+    public function hitungSisaKuotaLocked(): int
+    {
+        $tiketTerpakai = $this->tiket()
+            ->whereIn('status', ['valid', 'terpakai'])
+            ->lockForUpdate()
+            ->count();
+
+        $reservasiAktif = (int) $this->reservasi()
+            ->where('status', 'aktif')
+            ->where('expires_at', '>', now())
+            ->lockForUpdate()
+            ->sum('jumlah');
+
+        return max(0, $this->kuota - ($tiketTerpakai + $reservasiAktif));
+    }
+    
 }
