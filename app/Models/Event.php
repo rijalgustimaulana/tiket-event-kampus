@@ -3,26 +3,52 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Event extends Model
 {
+    protected $table = 'event';
+
     protected $fillable = [
-        'title', 'description', 'category', 'location', 'start_time', 'end_time', 'status',
+        'kategori_event_id',
+        'judul',
+        'deskripsi',
+        'lokasi',
+        'waktu_mulai',
+        'waktu_selesai',
+        'status',
     ];
 
     protected $casts = [
-        'start_time' => 'datetime',
-        'end_time'   => 'datetime',
+        'waktu_mulai' => 'datetime',
+        'waktu_selesai' => 'datetime',
     ];
 
-    public function ticketCategories(): HasMany
+    public function kategoriEvent(): BelongsTo
     {
-        return $this->hasMany(TicketCategory::class);
+        return $this->belongsTo(KategoriEvent::class, 'kategori_event_id');
     }
 
-    public function reservations(): HasMany
+    public function kategoriTiket(): HasMany
     {
-        return $this->hasMany(Reservation::class);
+        return $this->hasMany(KategoriTiket::class, 'event_id');
+    }
+
+    public function reservasi(): HasMany
+    {
+        return $this->hasMany(Reservasi::class, 'event_id');
+    }
+
+    public function tiket(): HasMany
+    {
+        return $this->hasMany(Tiket::class, 'event_id');
+    }
+
+    public function panitia(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'event_panitia', 'event_id', 'user_id')
+            ->withTimestamps();
     }
 }

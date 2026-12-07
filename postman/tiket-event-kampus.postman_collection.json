@@ -1,0 +1,280 @@
+{
+  "info": {
+    "name": "Tiket Event Kampus API - Kelompok 4",
+    "description": "Koleksi pengujian REST API Tiket Event Kampus (Skema 8 Tabel & 3 Peran)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Autentikasi (3 Peran)",
+      "item": [
+        {
+          "name": "Register Peserta Baru",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Mahasiswa Baru\",\n  \"email\": \"maba@kampus.ac.id\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/register"
+          }
+        },
+        {
+          "name": "Login Peserta (Auto Save Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) { pm.environment.set('peserta_token', res.token); }",
+                  "pm.test('Login Peserta sukses (200)', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"hunter@kampus.ac.id\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/login"
+          }
+        },
+        {
+          "name": "Login Panitia (Auto Save Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) { pm.environment.set('panitia_token', res.token); }",
+                  "pm.test('Login Panitia sukses (200)', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"panitia@kampus.ac.id\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/login"
+          }
+        },
+        {
+          "name": "Login Admin (Auto Save Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) { pm.environment.set('admin_token', res.token); }",
+                  "pm.test('Login Admin sukses (200)', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@kampus.ac.id\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/login"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Katalog Event & Kategori (Job 2)",
+      "item": [
+        {
+          "name": "List Kategori Event",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/v1/kategori-event"
+          }
+        },
+        {
+          "name": "List & Filter Event",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/v1/event?kategori=Konser"
+          }
+        },
+        {
+          "name": "Detail Event",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/v1/event/{{event_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Reservasi & Konfirmasi (Job 1)",
+      "item": [
+        {
+          "name": "Buat Reservasi (Tahan Kuota 10 Menit)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id) { pm.environment.set('reservasi_id', res.data.id); }",
+                  "pm.test('Reservasi berhasil dibuat (201)', () => pm.response.to.have.status(201));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{peserta_token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kategori_tiket_id\": {{kategori_tiket_id}},\n  \"jumlah\": 1\n}"
+            },
+            "url": "{{base_url}}/api/v1/event/{{event_id}}/reservasi"
+          }
+        },
+        {
+          "name": "Riwayat Reservasi Saya",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{peserta_token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/v1/reservasi"
+          }
+        },
+        {
+          "name": "Konfirmasi Reservasi (Terbit Kode QR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "const tiketList = (res.data && res.data.tiket) || [];",
+                  "if (tiketList.length > 0 && tiketList[0].kode) {",
+                  "  pm.environment.set('ticket_code', tiketList[0].kode);",
+                  "}",
+                  "pm.test('Konfirmasi berhasil (200)', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{peserta_token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/v1/reservasi/{{reservasi_id}}/konfirmasi"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Tiket & Check-In Panitia (Job 3)",
+      "item": [
+        {
+          "name": "Daftar Tiket Saya",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{peserta_token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/v1/tiket"
+          }
+        },
+        {
+          "name": "Detail Tiket by Kode",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{peserta_token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{base_url}}/api/v1/tiket/{{ticket_code}}"
+          }
+        },
+        {
+          "name": "Check-In Tiket oleh Panitia (Scan 1: 200, Scan 2: 409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Scan pertama 200 atau scan kedua 409 Conflict', () => {",
+                  "  pm.expect([200, 409]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{panitia_token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kode\": \"{{ticket_code}}\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/event/{{event_id}}/check-in"
+          }
+        }
+      ]
+    }
+  ]
+}
