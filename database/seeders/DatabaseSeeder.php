@@ -3,82 +3,89 @@
 namespace Database\Seeders;
 
 use App\Models\Event;
-use App\Models\TicketCategory;
+use App\Models\KategoriEvent;
+use App\Models\KategoriTiket;
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // Akun Panitia
-        User::create([
-            'name' => 'Panitia Kampus',
+        $admin = User::create([
+            'nama' => 'Admin Kampus',
+            'email' => 'admin@kampus.ac.id',
+            'password' => 'password123',
+            'role' => 'admin',
+        ]);
+
+        $panitia = User::create([
+            'nama' => 'Panitia Pintu Masuk',
             'email' => 'panitia@kampus.ac.id',
-            'password' => Hash::make('password123'),
+            'password' => 'password123',
             'role' => 'panitia',
         ]);
 
-        // Akun Peserta 1 & 2 (untuk simulasi race condition)
         User::create([
-            'name' => 'Hunter Mahasiswa',
+            'nama' => 'Hunter Mahasiswa',
             'email' => 'hunter@kampus.ac.id',
-            'password' => Hash::make('password123'),
+            'password' => 'password123',
             'role' => 'peserta',
         ]);
 
         User::create([
-            'name' => 'Peserta Dua',
+            'nama' => 'Peserta Dua',
             'email' => 'peserta2@kampus.ac.id',
-            'password' => Hash::make('password123'),
+            'password' => 'password123',
             'role' => 'peserta',
         ]);
 
-        // Event 1: Konser Kampus (kuota kecil untuk tes rebutan tiket)
+        $katKonser = KategoriEvent::create(['nama' => 'Konser']);
+        $katSeminar = KategoriEvent::create(['nama' => 'Seminar']);
+        KategoriEvent::create(['nama' => 'Workshop']);
+
         $konser = Event::create([
-            'title' => 'Campus Music Fest 2026',
-            'description' => 'Konser musik tahunan BEM kampus.',
-            'category' => 'konser',
-            'location' => 'Auditorium Utama',
-            'start_time' => now()->addDays(7)->setTime(18, 30),
-            'end_time' => now()->addDays(7)->setTime(22, 0),
-            'status' => 'published',
+            'kategori_event_id' => $katKonser->id,
+            'judul' => 'Campus Music Fest 2026',
+            'deskripsi' => 'Konser musik tahunan BEM kampus.',
+            'lokasi' => 'Auditorium Utama',
+            'waktu_mulai' => now()->addDays(7)->setTime(18, 30),
+            'waktu_selesai' => now()->addDays(7)->setTime(22, 0),
+            'status' => 'terbit',
         ]);
 
-        TicketCategory::create([
+        // Tugaskan panitia ke event konser (relasi M:N event_panitia)
+        $konser->panitia()->attach($panitia->id);
+
+        KategoriTiket::create([
             'event_id' => $konser->id,
-            'name' => 'VIP',
-            'price' => 75000,
-            'quota' => 2,
-            'available_quota' => 2, // Sengaja diset 2 untuk uji race condition!
+            'nama' => 'VIP',
+            'harga' => 75000,
+            'kuota' => 2, // Sengaja 2 untuk simulasi rebutan kuota
         ]);
 
-        TicketCategory::create([
+        KategoriTiket::create([
             'event_id' => $konser->id,
-            'name' => 'Reguler',
-            'price' => 35000,
-            'quota' => 50,
-            'available_quota' => 50,
+            'nama' => 'Reguler',
+            'harga' => 35000,
+            'kuota' => 50,
         ]);
 
-        // Event 2: Seminar Teknologi
         $seminar = Event::create([
-            'title' => 'Seminar AI & Cloud Computing',
-            'description' => 'Kuliah umum bersama praktisi industri.',
-            'category' => 'seminar',
-            'location' => 'Aula Fakultas Teknik',
-            'start_time' => now()->addDays(14)->setTime(9, 0),
-            'end_time' => now()->addDays(14)->setTime(12, 0),
-            'status' => 'published',
+            'kategori_event_id' => $katSeminar->id,
+            'judul' => 'Seminar AI & Cloud Computing',
+            'deskripsi' => 'Kuliah umum bersama praktisi industri.',
+            'lokasi' => 'Aula Fakultas Teknik',
+            'waktu_mulai' => now()->addDays(14)->setTime(9, 0),
+            'waktu_selesai' => now()->addDays(14)->setTime(12, 0),
+            'status' => 'terbit',
         ]);
 
-        TicketCategory::create([
+        KategoriTiket::create([
             'event_id' => $seminar->id,
-            'name' => 'Gratis Mahasiswa',
-            'price' => 0,
-            'quota' => 100,
-            'available_quota' => 100,
+            'nama' => 'Gratis Mahasiswa',
+            'harga' => 0,
+            'kuota' => 100,
         ]);
     }
 }

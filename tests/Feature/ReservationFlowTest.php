@@ -1,7 +1,8 @@
 <?php
 
 use App\Models\Event;
-use App\Models\TicketCategory;
+use App\Models\KategoriEvent;
+use App\Models\KategoriTiket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -9,146 +10,147 @@ use Laravel\Sanctum\Sanctum;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    $this->peserta = User::factory()->create(['role' => 'peserta']);
-
-    // Event 1: Konser
-    $this->eventKonser = Event::create([
-        'title' => 'Konser Musik Kampus 2026',
-        'description' => 'Festival musik tahunan mahasiswa',
-        'category' => 'Konser',
-        'location' => 'Lapangan Depan UMJ',
-        'start_time' => now()->addDays(7),
-        'end_time' => now()->addDays(7)->addHours(4),
+    $this->peserta = User::create([
+        'nama' => 'Hunter Mahasiswa',
+        'email' => 'hunter.test@kampus.ac.id',
+        'password' => 'password123',
+        'role' => 'peserta',
     ]);
 
-    $this->vipKonser = TicketCategory::create([
-        'event_id' => $this->eventKonser->id,
-        'name' => 'VIP',
-        'price' => 150000,
-        'quota' => 2,
-        'available_quota' => 2,
+    $katKonser = KategoriEvent::create(['nama' => 'Konser']);
+    $katSeminar = KategoriEvent::create(['nama' => 'Seminar']);
+
+    $this->konser = Event::create([
+        'kategori_event_id' => $katKonser->id,
+        'judul' => 'Campus Music Fest 2026',
+        'deskripsi' => 'Festival musik tahunan mahasiswa',
+        'lokasi' => 'Auditorium Utama',
+        'waktu_mulai' => now()->addDays(7),
+        'waktu_selesai' => now()->addDays(7)->addHours(4),
+        'status' => 'terbit',
     ]);
 
-    $this->regulerKonser = TicketCategory::create([
-        'event_id' => $this->eventKonser->id,
-        'name' => 'Reguler',
-        'price' => 50000,
-        'quota' => 10,
-        'available_quota' => 10,
+    $this->vipKonser = KategoriTiket::create([
+        'event_id' => $this->konser->id,
+        'nama' => 'VIP',
+        'harga' => 150000,
+        'kuota' => 2,
     ]);
 
-    // Event 2: Seminar
-    $this->eventSeminar = Event::create([
-        'title' => 'Seminar Nasional Teknologi & AI 2026',
-        'description' => 'Seminar akademik dan workshop karier',
-        'category' => 'Seminar',
-        'location' => 'Gedung Zainuri',
-        'start_time' => now()->addDays(14),
-        'end_time' => now()->addDays(14)->addHours(3),
+    $this->regulerKonser = KategoriTiket::create([
+        'event_id' => $this->konser->id,
+        'nama' => 'Reguler',
+        'harga' => 50000,
+        'kuota' => 10,
     ]);
 
-    $this->tiketSeminar = TicketCategory::create([
-        'event_id' => $this->eventSeminar->id,
-        'name' => 'Mahasiswa',
-        'price' => 25000,
-        'quota' => 20,
-        'available_quota' => 20,
+    $this->seminar = Event::create([
+        'kategori_event_id' => $katSeminar->id,
+        'judul' => 'Seminar AI & Cloud',
+        'deskripsi' => 'Kuliah umum teknologi',
+        'lokasi' => 'Aula Teknik',
+        'waktu_mulai' => now()->addDays(14),
+        'waktu_selesai' => now()->addDays(14)->addHours(3),
+        'status' => 'terbit',
+    ]);
+
+    $this->tiketSeminar = KategoriTiket::create([
+        'event_id' => $this->seminar->id,
+        'nama' => 'Gratis',
+        'harga' => 0,
+        'kuota' => 20,
     ]);
 });
 
-test('peserta dapat membuat reservasi pada event konser dan available_quota berkurang', function () {
+test('peserta dapat membuat reservasi pada event konser dan sisa kuota dinamis berkurang', function () {
     Sanctum::actingAs($this->peserta);
 
-    $response = $this->postJson("/api/v1/event/{$this->eventKonser->id}/reservasi", [
-        'items' => [
-            ['ticket_category_id' => $this->vipKonser->id, 'quantity' => 2],
-        ],
+    $response = $this->postJson("/api/v1/event/{$this->konser->id}/reservasi", [
+        'kategori_tiket_id' => $this->vipKonser->id,
+        'jumlah' => 2,
     ]);
 
     $response->assertStatus(201);
-    expect($this->vipKonser->fresh()->available_quota)->toBe(0);
+    expect($this->vipKonser->fresh()->hitungSisaKuota())->toBe(0);
 });
 
 test('batas maksimal 2 tiket berlaku per event (kuota konser penuh tapi masih bisa pesan seminar)', function () {
     Sanctum::actingAs($this->peserta);
 
-    // 1. Pesan 2 tiket di event Konser -> berhasil (201)
-    $this->postJson("/api/v1/event/{$this->eventKonser->id}/reservasi", [
-        'items' => [
-            ['ticket_category_id' => $this->regulerKonser->id, 'quantity' => 2],
-        ],
+    // Pesan 2 tiket reguler konser -> berhasil
+    $this->postJson("/api/v1/event/{$this->konser->id}/reservasi", [
+        'kategori_tiket_id' => $this->regulerKonser->id,
+        'jumlah' => 2,
     ])->assertStatus(201);
 
-    // 2. Coba pesan 1 tiket lagi di event Konser yang sama -> ditolak (422)
-    $this->postJson("/api/v1/event/{$this->eventKonser->id}/reservasi", [
-        'items' => [
-            ['ticket_category_id' => $this->regulerKonser->id, 'quantity' => 1],
-        ],
+    // Coba pesan 1 tiket lagi di konser yang sama -> ditolak 422
+    $this->postJson("/api/v1/event/{$this->konser->id}/reservasi", [
+        'kategori_tiket_id' => $this->regulerKonser->id,
+        'jumlah' => 1,
     ])->assertStatus(422);
 
-    // 3. Pesan 2 tiket di event Seminar (event berbeda) -> tetap berhasil (201)
-    $this->postJson("/api/v1/event/{$this->eventSeminar->id}/reservasi", [
-        'items' => [
-            ['ticket_category_id' => $this->tiketSeminar->id, 'quantity' => 2],
-        ],
+    // Pesan 2 tiket di event berbeda (seminar) -> tetap berhasil 201
+    $this->postJson("/api/v1/event/{$this->seminar->id}/reservasi", [
+        'kategori_tiket_id' => $this->tiketSeminar->id,
+        'jumlah' => 2,
     ])->assertStatus(201);
-
-    expect($this->tiketSeminar->fresh()->available_quota)->toBe(18);
 });
 
-test('peserta ditolak jika jumlah pesanan melebihi sisa available_quota kategori', function () {
-    $pesertaLain = User::factory()->create(['role' => 'peserta']);
+test('peserta ditolak jika jumlah pesanan melebihi sisa kuota kategori', function () {
+    $pesertaLain = User::create([
+        'nama' => 'Peserta Lain',
+        'email' => 'lain@kampus.ac.id',
+        'password' => 'password123',
+        'role' => 'peserta',
+    ]);
 
-    // Peserta pertama menghabiskan 2 kuota VIP Konser
     Sanctum::actingAs($pesertaLain);
-    $this->postJson("/api/v1/event/{$this->eventKonser->id}/reservasi", [
-        'items' => [
-            ['ticket_category_id' => $this->vipKonser->id, 'quantity' => 2],
-        ],
+    $this->postJson("/api/v1/event/{$this->konser->id}/reservasi", [
+        'kategori_tiket_id' => $this->vipKonser->id,
+        'jumlah' => 2,
     ])->assertStatus(201);
 
-    // Peserta kedua mencoba memesan 1 tiket VIP Konser yang sudah habis
     Sanctum::actingAs($this->peserta);
-    $this->postJson("/api/v1/event/{$this->eventKonser->id}/reservasi", [
-        'items' => [
-            ['ticket_category_id' => $this->vipKonser->id, 'quantity' => 1],
-        ],
+    $this->postJson("/api/v1/event/{$this->konser->id}/reservasi", [
+        'kategori_tiket_id' => $this->vipKonser->id,
+        'jumlah' => 1,
     ])->assertStatus(422);
 });
 
-test('konfirmasi reservasi seminar sebelum 10 menit berhasil menerbitkan tiket', function () {
+test('konfirmasi reservasi seminar sebelum 10 menit berhasil menerbitkan tiket dengan kode unik', function () {
     Sanctum::actingAs($this->peserta);
 
-    $res = $this->postJson("/api/v1/event/{$this->eventSeminar->id}/reservasi", [
-        'items' => [
-            ['ticket_category_id' => $this->tiketSeminar->id, 'quantity' => 1],
-        ],
+    $res = $this->postJson("/api/v1/event/{$this->seminar->id}/reservasi", [
+        'kategori_tiket_id' => $this->tiketSeminar->id,
+        'jumlah' => 2,
     ])->assertStatus(201);
 
-    $reservationId = $res->json('data.id') ?? $res->json('id');
+    $reservasiId = $res->json('data.id');
 
-    $this->postJson("/api/v1/reservasi/{$reservationId}/konfirmasi")
+    $confirm = $this->postJson("/api/v1/reservasi/{$reservasiId}/konfirmasi")
         ->assertStatus(200);
+
+    expect($confirm->json('data.tiket'))->toHaveCount(2);
+    expect($this->tiketSeminar->fresh()->hitungSisaKuota())->toBe(18);
 });
 
-test('konfirmasi reservasi yang lewat 10 menit ditolak 410 Gone dan available_quota kembali', function () {
+test('konfirmasi reservasi yang lewat 10 menit ditolak 410 Gone dan sisa kuota kembali', function () {
     Sanctum::actingAs($this->peserta);
 
-    $res = $this->postJson("/api/v1/event/{$this->eventKonser->id}/reservasi", [
-        'items' => [
-            ['ticket_category_id' => $this->vipKonser->id, 'quantity' => 2],
-        ],
+    $res = $this->postJson("/api/v1/event/{$this->konser->id}/reservasi", [
+        'kategori_tiket_id' => $this->vipKonser->id,
+        'jumlah' => 2,
     ])->assertStatus(201);
 
-    expect($this->vipKonser->fresh()->available_quota)->toBe(0);
+    expect($this->vipKonser->fresh()->hitungSisaKuota())->toBe(0);
 
-    $reservationId = $res->json('data.id') ?? $res->json('id');
+    $reservasiId = $res->json('data.id');
 
-    // Majukan waktu sistem sebanyak 11 menit
+    // Majukan waktu 11 menit
     $this->travel(11)->minutes();
 
-    $this->postJson("/api/v1/reservasi/{$reservationId}/konfirmasi")
+    $this->postJson("/api/v1/reservasi/{$reservasiId}/konfirmasi")
         ->assertStatus(410);
 
-    expect($this->vipKonser->fresh()->available_quota)->toBe(2);
+    expect($this->vipKonser->fresh()->hitungSisaKuota())->toBe(2);
 });
