@@ -1,10 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { Html5Qrcode } from "html5-qrcode";
 
+const SELECTED_EVENT_KEY = "panitia_selected_event";
+
+function getStoredEvent() {
+  try {
+    const raw = localStorage.getItem(SELECTED_EVENT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 function buildFeedback(status, payload, rawCode) {
   const data = payload?.data ?? payload ?? {};
-  const ticketCode = data.ticket_code || data.code || rawCode;
+  const ticketCode = data.kode || data.ticket_code || data.code || rawCode;
 
   if (status === 200) {
     return {
@@ -12,25 +23,25 @@ function buildFeedback(status, payload, rawCode) {
       bg: "#15803d",
       badge: "VALID • 200",
       headline: "TIKET VALID",
-      primary: data.participant_name || data.name || "Peserta Terdaftar",
-      secondary: `Kategori: ${data.ticket_category || data.category || data.type || "Umum"}`,
+      primary: data.nama_peserta || data.participant_name || data.name || "Peserta Terdaftar",
+      secondary: `Kategori: ${data.kategori_tiket || data.ticket_category || data.category || "Umum"}`,
       codeText: ticketCode ? `Kode: ${ticketCode}` : "",
     };
   }
 
   if (status === 409) {
     const jamMasuk =
+      payload?.waktu_check_in ||
+      data.waktu_check_in ||
       data.checked_in_at ||
       data.first_checkin_at ||
-      data.checkin_at ||
-      data.entry_time ||
       "Jam tidak tercatat";
     return {
       status,
       bg: "#dc2626",
       badge: "SUDAH DIPAKAI • 409",
       headline: "DITOLAK — TIKET SUDAH DIPAKAI",
-      primary: data.participant_name || data.name || "Tiket sudah pernah digunakan",
+      primary: data.nama_peserta || data.participant_name || "Tiket sudah pernah digunakan",
       secondary: `Jam masuk pertama: ${jamMasuk}`,
       codeText: ticketCode ? `Kode: ${ticketCode}` : "",
     };
@@ -60,6 +71,13 @@ function buildFeedback(status, payload, rawCode) {
 }
 
 export default function ScanTiket({ selectedEvent }) {
+  const activeEvent = useMemo(() => {
+    if (selectedEvent && typeof selectedEvent === "object" && selectedEvent.id) {
+      return selectedEvent;
+    }
+    return getStoredEvent();
+  }, [selectedEvent]);
+
   const [manualCode, setManualCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -76,12 +94,12 @@ export default function ScanTiket({ selectedEvent }) {
   const processTicketCode = useCallback(
     async (rawCode) => {
       const code = (rawCode || "").trim();
-      if (!code || !selectedEvent?.id || submittingRef.current) return;
+      if (!code || !activeEvent?.id || submittingRef.current) return;
 
       setSubmitting(true);
       try {
         const token = localStorage.getItem("token");
-        const res = await fetch("/api/tickets/scan", {
+        const res = await fetch(`http://127.0.0.1:8000/api/v1/event/${activeEvent.id}/check-in`, {
           method: "POST",
           headers: {
             Accept: "application/json",
@@ -89,7 +107,7 @@ export default function ScanTiket({ selectedEvent }) {
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
           body: JSON.stringify({
-            event_id: selectedEvent.id,
+            kode: code,
             ticket_code: code,
           }),
         });
@@ -110,53 +128,72 @@ export default function ScanTiket({ selectedEvent }) {
         setSubmitting(false);
       }
     },
-    [selectedEvent]
+    [activeEvent]
   );
 
   useEffect(() => {
-    if (!selectedEvent?.id) return;
+  if (!activeEvent?.id) return;
 
-    const qr = new Html5Qrcode(readerId);
-    let started = false;
+  let isMounted = true;
+  const qr = new Html5Qrcode(readerId);
+  let started = false;
 
-    qr.start(
-      { facingMode: "environment" },
-      { fps: 10, qrbox: { width: 240, height: 240 } },
-      (decodedText) => {
-        if (feedbackRef.current || submittingRef.current) return;
-        const now = Date.now();
-        if (
-          lastScanRef.current.code === decodedText &&
-          now - lastScanRef.current.time < 2000
-        ) {
-          return;
-        }
-        lastScanRef.current = { code: decodedText, time: now };
-        processTicketCode(decodedText);
-      },
-      () => {}
-    )
-      .then(() => {
-        started = true;
-      })
-      .catch(() => {
+  qr.start(
+    { facingMode: "environment" },
+    { fps: 10, qrbox: { width: 240, height: 240 } },
+    (decodedText) => {
+      if (!isMounted || feedbackRef.current || submittingRef.current) return;
+      const now = Date.now();
+      if (
+        lastScanRef.current.code === decodedText &&
+        now - lastScanRef.current.time < 2000
+      ) {
+        return;
+      }
+      lastScanRef.current = { code: decodedText, time: now };
+      processTicketCode(decodedText);
+    },
+    () => {}
+  )
+    .then(() => {
+      started = true;
+      if (!isMounted) {
+        Promise.resolve(qr.stop())
+          .then(() => {
+            try {
+              qr.clear();
+            } catch {}
+          })
+          .catch(() => {});
+      }
+    })
+    .catch(() => {
+      if (isMounted) {
         setCameraError(
           "Kamera tidak aktif atau izin ditolak. Gunakan input manual di bawah sebagai cadangan."
         );
-      });
-
-    return () => {
-      if (started) {
-        qr.stop()
-          .then(() => qr.clear())
-          .catch(() => {});
-      } else {
-        qr.clear().catch(() => {});
       }
-    };
-  }, [selectedEvent, processTicketCode]);
+    });
 
-  if (!selectedEvent?.id) {
+  return () => {
+    isMounted = false;
+    if (started) {
+      Promise.resolve(qr.stop())
+        .then(() => {
+          try {
+            qr.clear();
+          } catch {}
+        })
+        .catch(() => {});
+    } else {
+      try {
+        qr.clear();
+      } catch {}
+    }
+  };
+}, [activeEvent, processTicketCode]);
+
+  if (!activeEvent?.id) {
     return <Navigate to="/panitia/pilih-event" replace />;
   }
 
@@ -183,8 +220,10 @@ export default function ScanTiket({ selectedEvent }) {
         }}
       >
         <div>
-          <h2 style={{ margin: 0 }}>Scan Tiket — {selectedEvent.name || selectedEvent.title}</h2>
-          <small style={{ color: "#475569" }}>Event ID: {selectedEvent.id}</small>
+          <h2 style={{ margin: 0 }}>
+            Scan Tiket — {activeEvent.judul || activeEvent.name || activeEvent.title}
+          </h2>
+          <small style={{ color: "#475569" }}>Event ID: {activeEvent.id}</small>
         </div>
         <Link to="/panitia/pilih-event">Ganti Event</Link>
       </div>
