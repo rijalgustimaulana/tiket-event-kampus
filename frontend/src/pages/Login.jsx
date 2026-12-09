@@ -1,71 +1,136 @@
 import { useState } from "react";
-import { api } from "../api";
 import { Link, useNavigate } from "react-router-dom";
-import bg from "../assets/bg-Login.jpeg";
+import { api } from "../api";
 
 export default function Login() {
-  const nav = useNavigate();
+  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   async function handleLogin(e) {
     e.preventDefault();
+    setErrorMsg("");
+    setSubmitting(true);
 
     try {
       const res = await api.post("/login", { email, password });
-      localStorage.setItem("token", res.data.token);
+      const payload = res.data || {};
+      const data = payload.data && typeof payload.data === "object" ? payload.data : payload;
 
-      nav("/dashboard");
+      const token = data.token ?? data.access_token ?? payload.token ?? "";
+      const userObj = data.user ?? payload.user ?? null;
+      const role =
+        userObj?.role?.name ??
+        userObj?.role ??
+        data.role ??
+        data.user_role ??
+        payload.role ??
+        "";
+
+      if (!token) {
+        throw new Error("Token autentikasi tidak ditemukan pada respons server.");
+      }
+
+      localStorage.setItem("token", token);
+
+      if (userObj && typeof userObj === "object") {
+        localStorage.setItem(
+          "user",
+          JSON.stringify({
+            ...userObj,
+            role: userObj.role ?? role,
+          })
+        );
+      }
+
+      if (role) {
+        localStorage.setItem("role", String(role));
+      } else {
+        localStorage.removeItem("role");
+      }
+
+      const normalizedRole = String(role || "").trim().toLowerCase();
+      if (normalizedRole === "panitia") {
+        navigate("/panitia/pilih-event", { replace: true });
+      } else {
+        navigate("/dashboard", { replace: true });
+      }
     } catch (err) {
-      console.log("Login Error:", err);
-      alert("Login failed");
+      const serverMessage =
+        err?.response?.data?.message ||
+        err?.message ||
+        "Login gagal. Periksa kembali email dan password.";
+      setErrorMsg(serverMessage);
+    } finally {
+      setSubmitting(false);
     }
   }
 
   return (
-    <div
-      className="min-h-screen w-full flex items-center justify-center bg-gray-100 bg-cover bg-center"
-      style={{ backgroundImage: `url(${bg})` }}
-    >
-      <div className="w-full max-w-md bg-white/80 backdrop-blur-md p-8 rounded-xl shadow-lg">
-        <h2 className="text-3xl font-bold text-center text-blue-600 mb-6">
-          Login
-        </h2>
+    <div className="min-h-screen flex items-center justify-center bg-slate-100 px-4">
+      <div className="w-full max-w-md bg-white p-8 rounded-2xl shadow-md border border-slate-200">
+        <div className="mb-6 text-center">
+          <p className="text-xs font-semibold uppercase tracking-wider text-blue-600">
+            Tiket Event Kampus
+          </p>
+          <h1 className="text-2xl font-bold text-slate-900 mt-1">
+            Masuk ke Akun
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Akses dashboard peserta atau halaman scan panitia
+          </p>
+        </div>
+
+        {errorMsg && (
+          <div className="mb-4 rounded-lg bg-red-50 border border-red-200 px-3.5 py-2.5 text-sm text-red-700">
+            {errorMsg}
+          </div>
+        )}
 
         <form onSubmit={handleLogin} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Email Kampus
+            </label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="panitia@kampus.ac.id"
+              className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              required
+            />
+          </div>
 
-          <input
-            type="email"
-            placeholder="Email"
-            className="w-full px-4 py-2 border rounded-lg 
-             text-gray-800 placeholder-gray-400 
-             focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white"
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-
-          <input
-            type="password"
-            placeholder="Password"
-            className="w-full px-4 py-2 border rounded-lg 
-             text-gray-800 placeholder-gray-400 
-             focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white"
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Password
+            </label>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Masukkan password"
+              className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              required
+            />
+          </div>
 
           <button
             type="submit"
-            className="w-full bg-blue-600 text-white py-2 rounded-lg font-semibold hover:bg-blue-700 transition"
+            disabled={submitting}
+            className="w-full py-2.5 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-semibold transition cursor-pointer"
           >
-            Login
+            {submitting ? "Memproses..." : "Login"}
           </button>
         </form>
 
-        <p className="text-center text-sm text-gray-600 mt-4">
+        <p className="text-center text-sm text-slate-600 mt-5">
           Belum punya akun?{" "}
-          <Link to="/register" className="text-blue-600 hover:underline">
-            Register
+          <Link to="/register" className="text-blue-600 font-medium hover:underline">
+            Daftar di sini
           </Link>
         </p>
       </div>
