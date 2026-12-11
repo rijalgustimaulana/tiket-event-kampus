@@ -1,8 +1,10 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use App\Models\Reservasi;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+Schedule::call(function () {
+    Reservasi::where('status', 'aktif')
+        ->where('expires_at', '<=', now())
+        ->update(['status' => 'kedaluwarsa']);
+})->name('expire-stale-reservations')->everyMinute()->withoutOverlapping();
