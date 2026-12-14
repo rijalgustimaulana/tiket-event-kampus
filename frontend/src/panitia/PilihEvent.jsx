@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { api } from "../api";
 import LogoutButton from "../components/LogoutButton";
 
 const SELECTED_EVENT_KEY = "panitia_selected_event";
@@ -12,48 +13,72 @@ const FALLBACK_EVENT = {
   status: "terbit",
 };
 
+function safeWriteStorage(storage, key, value) {
+  try {
+    storage.setItem(key, value);
+  } catch {
+    // Abaikan jika penyimpanan diblokir browser
+  }
+}
+
 export default function PilihEvent() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    fetch("http://127.0.0.1:8000/api/v1/event", {
-      headers: {
-        Accept: "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    })
-      .then((res) => (res.ok ? res.json() : { data: [] }))
-      .then((json) => {
-        const list = Array.isArray(json) ? json : json.data ?? [];
+    let active = true;
+
+    api
+      .get("/event")
+      .then((res) => {
+        if (!active) return;
+        const json = res?.data;
+        const list = Array.isArray(json)
+          ? json
+          : Array.isArray(json?.data)
+          ? json.data
+          : [];
         setEvents(list);
       })
-      .catch(() => setEvents([]))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (!active) return;
+        setEvents([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleSelect = (event) => {
-    localStorage.setItem(SELECTED_EVENT_KEY, JSON.stringify(event));
-    sessionStorage.setItem(SELECTED_EVENT_KEY, JSON.stringify(event));
-    navigate("/panitia/scan");
+    const serialized = JSON.stringify(event);
+    safeWriteStorage(localStorage, SELECTED_EVENT_KEY, serialized);
+    safeWriteStorage(sessionStorage, SELECTED_EVENT_KEY, serialized);
+    navigate("/panitia/scan", { state: { event } });
   };
 
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <p className="text-slate-600 font-medium">Memuat daftar event panitia...</p>
+        <p className="text-slate-600 font-medium">
+          Memuat daftar event panitia...
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 py-10 px-4">
+    <div className="min-h-screen bg-slate-50 py-10 px-4 text-slate-900">
       <div className="max-w-3xl mx-auto">
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Pilih Event yang Dijaga</h1>
+            <h1 className="text-2xl font-bold text-slate-900">
+              Pilih Event yang Dijaga
+            </h1>
             <p className="text-sm text-slate-600 mt-1">
               Pilih acara aktif untuk mulai memindai QR Code tiket peserta.
             </p>
@@ -62,16 +87,19 @@ export default function PilihEvent() {
         </div>
 
         {events.length === 0 ? (
-          <div className="bg-white border border-dashed border-slate-300 rounded-xl p-8 text-center shadow-xs">
+          <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center shadow-xs">
             <p className="text-slate-800 font-semibold text-lg">
               Belum ada event aktif dari server
             </p>
             <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">
-              Endpoint katalog event (Job 2) belum mengembalikan data. Gunakan event seeder ID 1 di bawah ini untuk langsung menguji halaman QR Scanner.
+              Endpoint katalog event belum mengembalikan data. Gunakan event
+              seeder ID 1 di bawah ini untuk langsung menguji halaman QR
+              Scanner.
             </p>
             <button
+              type="button"
               onClick={() => handleSelect(FALLBACK_EVENT)}
-              className="mt-5 px-5 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition cursor-pointer"
+              className="mt-5 px-5 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 transition cursor-pointer"
             >
               Uji Scan dengan {FALLBACK_EVENT.judul}
             </button>
@@ -81,7 +109,7 @@ export default function PilihEvent() {
             {events.map((ev) => (
               <div
                 key={ev.id}
-                className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs"
+                className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs"
               >
                 <div>
                   <h2 className="font-semibold text-lg text-slate-900">
@@ -92,8 +120,9 @@ export default function PilihEvent() {
                   </p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => handleSelect(ev)}
-                  className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition cursor-pointer"
+                  className="px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 transition cursor-pointer"
                 >
                   Pilih &amp; Scan
                 </button>
