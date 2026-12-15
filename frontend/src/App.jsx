@@ -7,6 +7,10 @@ import Dashboard from "./pages/Dashboard";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import PilihEvent from "./panitia/PilihEvent";
 import ScanTiket from "./panitia/ScanTiket";
+import JelajahiAcara from "./pages/JelajahiAcara";
+import DetailAcara from "./pages/DetailAcara";
+import Reservasi from "./pages/Reservasi";
+import KonfirmasiReservasi from "./pages/KonfirmasiReservasi";
 
 const SELECTED_EVENT_KEY = "panitia_selected_event";
 
@@ -38,9 +42,19 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+  <Route path="/" element={<Home />} />
+  <Route path="/acara/:id" element={<DetailAcara />} />
+
+  {/* Halaman peserta */}
+  <Route path="/acara" element={<JelajahiAcara />} />
+
+  <Route path="/login" element={<Login />} />
+  <Route path="/register" element={<Register />} />
+  <Route path="/reservasi/:id" element={<Reservasi />} />
+  <Route
+  path="/reservasi/konfirmasi"
+  element={<KonfirmasiReservasi />}
+/>
         <Route
           path="/dashboard"
           element={
