@@ -1,6 +1,6 @@
-
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import LogoutButton from "../components/LogoutButton";
 
 export default function KonfirmasiReservasi() {
   const location = useLocation();
@@ -19,7 +19,10 @@ export default function KonfirmasiReservasi() {
     }
   });
 
-  const [sisaWaktu, setSisaWaktu] = useState(0);
+  const [sisaWaktu, setSisaWaktu] = useState(() => {
+    if (!reservasi?.expiresAt) return 0;
+    return Math.max(0, Math.ceil((reservasi.expiresAt - Date.now()) / 1000));
+  });
 
   useEffect(() => {
     if (!reservasi) {
@@ -60,7 +63,9 @@ export default function KonfirmasiReservasi() {
   const detik = sisaWaktu % 60;
 
   function handleKonfirmasi() {
-    alert("Reservasi berhasil dikonfirmasi! Tahap E-Ticket akan segera dibuat.");
+    alert(
+      "Reservasi berhasil dikonfirmasi! Tahap E-Ticket akan segera dibuat."
+    );
   }
 
   return (
@@ -71,18 +76,20 @@ export default function KonfirmasiReservasi() {
             Campus<span className="text-[#1F52C7]">Tix</span>
           </Link>
 
-          <Link
-            to="/acara"
-            className="text-sm font-semibold text-slate-600 hover:text-blue-700"
-          >
-            Kembali ke Acara
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              to="/acara"
+              className="text-sm font-semibold text-slate-600 hover:text-blue-700"
+            >
+              Kembali ke Acara
+            </Link>
+            <LogoutButton className="rounded-xl border border-rose-200 bg-white px-4 py-2 text-sm font-bold text-rose-600 transition hover:bg-rose-50 cursor-pointer" />
+          </div>
         </nav>
       </header>
 
       <main className="mx-auto max-w-3xl px-6 py-12">
         <div className="rounded-3xl bg-white p-6 shadow-sm sm:p-9">
-
           <div className="text-center">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-blue-100 text-3xl">
               🎟️
@@ -117,36 +124,26 @@ export default function KonfirmasiReservasi() {
 
           {/* DETAIL ACARA */}
           <div className="mt-8">
-            <h2 className="text-lg font-extrabold">
-              Detail Acara
-            </h2>
+            <h2 className="text-lg font-extrabold">Detail Acara</h2>
 
             <div className="mt-4 rounded-2xl border border-slate-200 p-5">
-              <div className={`flex h-32 items-center justify-center rounded-xl bg-gradient-to-br ${event.warna || "from-blue-600 to-indigo-700"}`}>
-                <span className="text-5xl">
-                  {event.icon || "🎟️"}
-                </span>
+              <div
+                className={`flex h-32 items-center justify-center rounded-xl bg-gradient-to-br ${event.warna || "from-blue-600 to-indigo-700"}`}
+              >
+                <span className="text-5xl">{event.icon || "🎟️"}</span>
               </div>
 
-              <h3 className="mt-4 text-lg font-extrabold">
-                {event.nama}
-              </h3>
+              <h3 className="mt-4 text-lg font-extrabold">{event.nama}</h3>
 
-              <p className="mt-2 text-sm text-slate-500">
-                📅 {event.tanggal}
-              </p>
+              <p className="mt-2 text-sm text-slate-500">📅 {event.tanggal}</p>
 
-              <p className="mt-2 text-sm text-slate-500">
-                📍 {event.lokasi}
-              </p>
+              <p className="mt-2 text-sm text-slate-500">📍 {event.lokasi}</p>
             </div>
           </div>
 
           {/* DATA PEMESAN */}
           <div className="mt-8">
-            <h2 className="text-lg font-extrabold">
-              Data Pemesan
-            </h2>
+            <h2 className="text-lg font-extrabold">Data Pemesan</h2>
 
             <div className="mt-4 space-y-3 rounded-2xl border border-slate-200 p-5 text-sm">
               <div className="flex flex-col gap-1 sm:flex-row sm:justify-between">
@@ -168,17 +165,13 @@ export default function KonfirmasiReservasi() {
 
           {/* RINCIAN TIKET */}
           <div className="mt-8">
-            <h2 className="text-lg font-extrabold">
-              Rincian Pesanan
-            </h2>
+            <h2 className="text-lg font-extrabold">Rincian Pesanan</h2>
 
             <div className="mt-4 space-y-4 rounded-2xl border border-slate-200 p-5">
               <div className="flex justify-between gap-3 text-sm">
                 <span className="text-slate-500">Harga Tiket</span>
                 <span className="font-semibold">
-                  {total === 0
-                    ? "Gratis"
-                    : formatRupiah(total / jumlah)}
+                  {total === 0 ? "Gratis" : formatRupiah(total / jumlah)}
                 </span>
               </div>
 
@@ -191,9 +184,7 @@ export default function KonfirmasiReservasi() {
 
               <div className="border-t border-slate-100 pt-4">
                 <div className="flex justify-between gap-3">
-                  <span className="font-extrabold">
-                    Total Pembayaran
-                  </span>
+                  <span className="font-extrabold">Total Pembayaran</span>
 
                   <span className="text-lg font-extrabold text-[#1F52C7]">
                     {total === 0 ? "Gratis" : formatRupiah(total)}
@@ -210,9 +201,8 @@ export default function KonfirmasiReservasi() {
             </p>
 
             <p className="mt-2 text-sm text-yellow-700">
-              Silakan periksa kembali data reservasi kamu.
-              Proses pembayaran dan penerbitan E-Ticket belum
-              terhubung pada tahap ini.
+              Silakan periksa kembali data reservasi kamu. Proses pembayaran dan
+              penerbitan E-Ticket belum terhubung pada tahap ini.
             </p>
           </div>
 
@@ -221,7 +211,7 @@ export default function KonfirmasiReservasi() {
             type="button"
             disabled={sisaWaktu === 0}
             onClick={handleKonfirmasi}
-            className="mt-8 w-full rounded-xl bg-[#1F52C7] px-6 py-4 font-bold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-gray-400"
+            className="mt-8 w-full rounded-xl bg-[#1F52C7] px-6 py-4 font-bold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-gray-400 cursor-pointer"
           >
             Konfirmasi Reservasi
           </button>
@@ -232,7 +222,6 @@ export default function KonfirmasiReservasi() {
           >
             Kembali ke daftar acara
           </Link>
-
         </div>
       </main>
 

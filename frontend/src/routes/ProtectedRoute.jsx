@@ -1,4 +1,4 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 
 function getStoredUser() {
   try {
@@ -9,22 +9,36 @@ function getStoredUser() {
   }
 }
 
+function getNormalizedRole(user) {
+  const raw =
+    user?.role?.name ??
+    user?.role ??
+    localStorage.getItem("role") ??
+    "";
+  return String(raw).trim().toLowerCase();
+}
+
 export default function ProtectedRoute({
   user: userProp,
-  allowedRole = "panitia",
+  allowedRole = null,
   unauthorizedTo = "/",
   children,
 }) {
+  const location = useLocation();
   const token = localStorage.getItem("token");
+
   if (!token) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   const user = userProp ?? getStoredUser();
-  const role = user?.role ?? localStorage.getItem("role");
+  const role = getNormalizedRole(user);
 
-  if (allowedRole && role !== allowedRole) {
-    return <Navigate to={unauthorizedTo} replace />;
+  if (allowedRole) {
+    const expectedRole = String(allowedRole).trim().toLowerCase();
+    if (role !== expectedRole) {
+      return <Navigate to={unauthorizedTo} replace />;
+    }
   }
 
   return children;

@@ -11,6 +11,8 @@ import JelajahiAcara from "./pages/JelajahiAcara";
 import DetailAcara from "./pages/DetailAcara";
 import Reservasi from "./pages/Reservasi";
 import KonfirmasiReservasi from "./pages/KonfirmasiReservasi";
+import CheckoutReservasi from "./CheckoutReservasi";
+import ETicket from "./ETicket";
 
 const SELECTED_EVENT_KEY = "panitia_selected_event";
 
@@ -42,19 +44,31 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-  <Route path="/" element={<Home />} />
-  <Route path="/acara/:id" element={<DetailAcara />} />
+        {/* Halaman publik (bebas akses tanpa login) */}
+        <Route path="/" element={<Home />} />
+        <Route path="/acara" element={<JelajahiAcara />} />
+        <Route path="/acara/:id" element={<DetailAcara />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
 
-  {/* Halaman peserta */}
-  <Route path="/acara" element={<JelajahiAcara />} />
+        {/* Alur reservasi peserta (wajib login) */}
+        <Route
+          path="/reservasi/konfirmasi"
+          element={
+            <ProtectedRoute>
+              <KonfirmasiReservasi />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reservasi/:id"
+          element={
+            <ProtectedRoute>
+              <Reservasi />
+            </ProtectedRoute>
+          }
+        />
 
-  <Route path="/login" element={<Login />} />
-  <Route path="/register" element={<Register />} />
-  <Route path="/reservasi/:id" element={<Reservasi />} />
-  <Route
-  path="/reservasi/konfirmasi"
-  element={<KonfirmasiReservasi />}
-/>
         <Route
           path="/dashboard"
           element={
@@ -64,6 +78,7 @@ function App() {
           }
         />
 
+        {/* Alur check-in panitia (wajib login & role panitia) */}
         <Route
           path="/panitia"
           element={<Navigate to="/panitia/pilih-event" replace />}
@@ -84,6 +99,46 @@ function App() {
           element={
             <ProtectedRoute allowedRole="panitia">
               <ScanTiket selectedEvent={selectedEvent} />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reservasi/checkout"
+          element={
+            <ProtectedRoute>
+              <CheckoutReservasi />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reservasi/checkout/:reservationId"
+          element={
+            <ProtectedRoute>
+              <CheckoutReservasi />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/e-ticket"
+          element={
+            <ProtectedRoute>
+              <ETicket />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/e-ticket/:reservationId"
+          element={
+            <ProtectedRoute>
+              <ETicket />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/tiket-saya"
+          element={
+            <ProtectedRoute>
+              <ETicket />
             </ProtectedRoute>
           }
         />

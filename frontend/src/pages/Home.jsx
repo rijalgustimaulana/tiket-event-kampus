@@ -1,10 +1,25 @@
-
 import { Link } from "react-router-dom";
+import LogoutButton from "../components/LogoutButton";
+
+function getStoredRole() {
+  try {
+    const rawUser = localStorage.getItem("user");
+    const user = rawUser ? JSON.parse(rawUser) : null;
+    const raw =
+      user?.role?.name ??
+      user?.role ??
+      localStorage.getItem("role") ??
+      "";
+    return String(raw).trim().toLowerCase();
+  } catch {
+    return String(localStorage.getItem("role") || "").trim().toLowerCase();
+  }
+}
 
 export default function Home() {
   const token = localStorage.getItem("token");
-  const rawRole = localStorage.getItem("role") || "";
-  const isPanitia = token && rawRole.trim().toLowerCase() === "panitia";
+  const isLoggedIn = Boolean(token);
+  const isPanitia = isLoggedIn && getStoredRole() === "panitia";
 
   return (
     <div className="min-h-screen bg-[#ECF2FB] text-[#13294F]">
@@ -12,29 +27,52 @@ export default function Home() {
       <header className="sticky top-0 z-50 border-b border-blue-100 bg-white/95 backdrop-blur">
         <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
           <Link to="/" className="flex items-center gap-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1F52C7] text-xl font-bold text-white">
-              
-            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1F52C7] text-xl font-bold text-white" />
             <span className="text-xl font-extrabold tracking-tight">
               Campus<span className="text-[#1F52C7]">Tix</span>
             </span>
           </Link>
 
           <div className="hidden items-center gap-8 text-sm font-semibold text-slate-600 md:flex">
-            <a href="#beranda" className="transition hover:text-blue-700">Beranda</a>
-            <a href="#acara" className="transition hover:text-blue-700">Jelajahi Acara</a>
-            <a href="#tentang" className="transition hover:text-blue-700">Tentang</a>
+            <a href="#beranda" className="transition hover:text-blue-700">
+              Beranda
+            </a>
+            <a href="#acara" className="transition hover:text-blue-700">
+              Jelajahi Acara
+            </a>
+            <a href="#tentang" className="transition hover:text-blue-700">
+              Tentang
+            </a>
           </div>
 
           {isPanitia ? (
-            <Link
-              to="/panitia/pilih-event"
-              className="rounded-xl bg-[#1F52C7] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800"
-            >
-              Panel Panitia
-            </Link>
+            <div className="flex items-center gap-3">
+              <Link
+                to="/panitia/pilih-event"
+                className="rounded-xl bg-[#1F52C7] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800"
+              >
+                Panel Panitia
+              </Link>
+              <LogoutButton className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-600 transition hover:bg-rose-50 cursor-pointer" />
+            </div>
+          ) : isLoggedIn ? (
+            <div className="flex items-center gap-3">
+              <Link
+                to="/acara"
+                className="rounded-xl bg-[#1F52C7] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800"
+              >
+                Jelajahi Acara
+              </Link>
+              <LogoutButton className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-600 transition hover:bg-rose-50 cursor-pointer" />
+            </div>
           ) : (
             <div className="flex items-center gap-3">
+              <Link
+                to="/panitia/pilih-event"
+                className="hidden px-3 py-2 text-sm font-semibold text-slate-600 transition hover:text-blue-700 md:block"
+              >
+                Check-in
+              </Link>
               <Link
                 to="/login"
                 className="hidden px-4 py-2 text-sm font-bold text-[#1F52C7] sm:block"
@@ -79,12 +117,21 @@ export default function Home() {
               >
                 Jelajahi Acara
               </Link>
-              <Link
-                to="/acara"
-                className="rounded-xl border border-blue-200 bg-white px-7 py-3.5 font-bold text-[#1F52C7] transition hover:bg-blue-50"
-              >
-                Lihat Acara
-              </Link>
+              {isPanitia ? (
+                <Link
+                  to="/panitia/pilih-event"
+                  className="rounded-xl border border-blue-200 bg-white px-7 py-3.5 font-bold text-[#1F52C7] transition hover:bg-blue-50"
+                >
+                  Panel Panitia
+                </Link>
+              ) : !isLoggedIn ? (
+                <Link
+                  to="/login"
+                  className="rounded-xl border border-blue-200 bg-white px-7 py-3.5 font-bold text-[#1F52C7] transition hover:bg-blue-50"
+                >
+                  Masuk
+                </Link>
+              ) : null}
             </div>
 
             <div className="mt-10 flex flex-wrap gap-8">
@@ -111,7 +158,9 @@ export default function Home() {
             <div className="relative rounded-[2rem] border border-white bg-white p-5 shadow-2xl shadow-blue-200/60">
               <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                 <div>
-                  <p className="text-xs font-semibold text-slate-400">CAMPUS EVENT</p>
+                  <p className="text-xs font-semibold text-slate-400">
+                    CAMPUS EVENT
+                  </p>
                   <h3 className="mt-1 text-lg font-extrabold">Acara Pilihan</h3>
                 </div>
                 <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
@@ -175,10 +224,26 @@ export default function Home() {
 
             <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {[
-                { icon: "🎓", title: "Seminar", desc: "Belajar dan berbagi wawasan." },
-                { icon: "💡", title: "Lokakarya", desc: "Kembangkan kemampuan baru." },
-                { icon: "🎵", title: "Musik", desc: "Nikmati hiburan bersama." },
-                { icon: "⚽", title: "Olahraga", desc: "Aktif dan penuh semangat." },
+                {
+                  icon: "🎓",
+                  title: "Seminar",
+                  desc: "Belajar dan berbagi wawasan.",
+                },
+                {
+                  icon: "💡",
+                  title: "Lokakarya",
+                  desc: "Kembangkan kemampuan baru.",
+                },
+                {
+                  icon: "🎵",
+                  title: "Musik",
+                  desc: "Nikmati hiburan bersama.",
+                },
+                {
+                  icon: "⚽",
+                  title: "Olahraga",
+                  desc: "Aktif dan penuh semangat.",
+                },
               ].map((item) => (
                 <div
                   key={item.title}
@@ -188,18 +253,11 @@ export default function Home() {
                     {item.icon}
                   </div>
                   <h3 className="mt-5 text-lg font-extrabold">{item.title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-slate-500">{item.desc}</p>
+                  <p className="mt-2 text-sm leading-6 text-slate-500">
+                    {item.desc}
+                  </p>
                 </div>
               ))}
-            </div>
-
-            <div className="mt-12 text-center">
-              <Link
-                to="/login"
-                className="inline-flex rounded-xl bg-[#1F52C7] px-7 py-3.5 font-bold text-white transition hover:bg-blue-800"
-              >
-                Lihat Acara
-              </Link>
             </div>
           </div>
         </section>

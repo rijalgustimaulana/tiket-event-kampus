@@ -30,7 +30,7 @@ export default function LogoutButton({ className = "" }) {
       localStorage.removeItem("panitia_selected_event");
       sessionStorage.removeItem("panitia_selected_event");
       setLoading(false);
-      navigate("/login", { replace: true });
+      navigate("/", { replace: true });
     }
   }
 
