@@ -1,6 +1,13 @@
-
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import LogoutButton from "../components/LogoutButton";
+import {
+  formatCountdown,
+  formatRupiah,
+  getRemainingSeconds,
+  getStoredRole,
+  getUserCollectionSummary,
+} from "../utils/reservationStorage";
 
 const events = [
   {
@@ -48,6 +55,19 @@ const events = [
 export default function JelajahiAcara() {
   const [search, setSearch] = useState("");
   const [kategori, setKategori] = useState("Semua");
+  const [now, setNow] = useState(() => Date.now());
+
+  const token = localStorage.getItem("token");
+  const isLoggedIn = Boolean(token);
+  const isPanitia = isLoggedIn && getStoredRole() === "panitia";
+
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [isLoggedIn]);
+
+  const summary = isLoggedIn ? getUserCollectionSummary(now) : null;
 
   const filteredEvents = useMemo(() => {
     return events.filter((event) => {
@@ -70,18 +90,115 @@ export default function JelajahiAcara() {
             Campus<span className="text-[#1F52C7]">Tix</span>
           </Link>
 
-          <div className="flex items-center gap-5">
-            <Link to="/" className="text-sm font-semibold text-slate-600 hover:text-blue-700">
+          <div className="flex items-center gap-4">
+            <Link
+              to="/"
+              className="text-sm font-semibold text-slate-600 hover:text-blue-700"
+            >
               Beranda
             </Link>
-            <Link to="/login" className="rounded-xl bg-[#1F52C7] px-5 py-2.5 text-sm font-bold text-white">
-              Masuk
-            </Link>
+
+            {isLoggedIn && (
+              <Link
+                to="/tiket-saya"
+                className="text-sm font-bold text-[#1F52C7] hover:underline"
+              >
+                Tiket Saya
+                {summary?.totalBadge > 0 ? ` (${summary.totalBadge})` : ""}
+              </Link>
+            )}
+
+            {isPanitia ? (
+              <>
+                <Link
+                  to="/panitia/pilih-event"
+                  className="rounded-xl bg-[#1F52C7] px-4 py-2 text-sm font-bold text-white transition hover:bg-blue-800"
+                >
+                  Panel Panitia
+                </Link>
+                <LogoutButton className="rounded-xl border border-rose-200 bg-white px-4 py-2 text-sm font-bold text-rose-600 transition hover:bg-rose-50 cursor-pointer" />
+              </>
+            ) : isLoggedIn ? (
+              <LogoutButton className="rounded-xl border border-rose-200 bg-white px-4 py-2 text-sm font-bold text-rose-600 transition hover:bg-rose-50 cursor-pointer" />
+            ) : (
+              <>
+                <Link
+                  to="/panitia/pilih-event"
+                  className="hidden text-sm font-semibold text-slate-600 hover:text-blue-700 sm:block"
+                >
+                  Check-in
+                </Link>
+                <Link
+                  to="/login"
+                  className="rounded-xl bg-[#1F52C7] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800"
+                >
+                  Masuk
+                </Link>
+              </>
+            )}
           </div>
         </nav>
       </header>
 
       <main className="mx-auto max-w-7xl px-6 py-12">
+        {/* Kumpulan Reservasi & E-Ticket Saya saat keluar dari Detail Acara */}
+        {isLoggedIn &&
+          summary &&
+          (summary.activeReservations.length > 0 ||
+            summary.tickets.length > 0) && (
+            <section className="mb-10 rounded-3xl border border-blue-200 bg-white p-6 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-extrabold">
+                    Kumpulan Reservasi &amp; Tiket Saya
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {summary.activeReservations.length} menunggu konfirmasi •{" "}
+                    {summary.tickets.length} E-Ticket terbit
+                  </p>
+                </div>
+                <Link
+                  to="/tiket-saya"
+                  className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-[#1F52C7] transition hover:bg-blue-100"
+                >
+                  Lihat Semua →
+                </Link>
+              </div>
+
+              {summary.activeReservations.length > 0 && (
+                <div className="mt-4 grid gap-3 md:grid-cols-2">
+                  {summary.activeReservations.map((item) => {
+                    const rem = getRemainingSeconds(item.expiresAt, now);
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-bold text-[#13294F]">
+                            {item.event?.nama}
+                          </p>
+                          <p className="text-xs text-amber-800">
+                            {item.jumlah} tiket • {formatRupiah(item.total)} •{" "}
+                            <span className="font-mono font-bold">
+                              {formatCountdown(rem)}
+                            </span>
+                          </p>
+                        </div>
+                        <Link
+                          to={`/reservasi/checkout/${item.id}`}
+                          className="shrink-0 rounded-xl bg-[#1F52C7] px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-800"
+                        >
+                          Checkout
+                        </Link>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+
         <div>
           <p className="text-sm font-bold uppercase tracking-widest text-[#1F52C7]">
             Jelajahi CampusTix
@@ -125,49 +242,75 @@ export default function JelajahiAcara() {
 
         {filteredEvents.length > 0 ? (
           <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredEvents.map((event) => (
-              <article
-                key={event.id}
-                className="overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl hover:shadow-blue-100"
-              >
-                <div className={`flex h-48 items-center justify-center bg-gradient-to-br ${event.warna}`}>
-                  <span className="text-7xl">{event.icon}</span>
-                  <span className="absolute" />
-                </div>
+            {filteredEvents.map((event) => {
+              const activeForEvent = summary?.activeReservations.find(
+                (r) => String(r.event?.id) === String(event.id)
+              );
+              const rem = activeForEvent
+                ? getRemainingSeconds(activeForEvent.expiresAt, now)
+                : 0;
 
-                <div className="p-6">
-                  <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-[#1F52C7]">
-                    {event.kategori}
-                  </span>
-
-                  <h3 className="mt-4 text-lg font-extrabold">
-                    {event.nama}
-                  </h3>
-
-                  <div className="mt-4 space-y-2 text-sm text-slate-500">
-                    <p>📅 {event.tanggal}</p>
-                    <p>📍 {event.lokasi}</p>
+              return (
+                <article
+                  key={event.id}
+                  className="overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl hover:shadow-blue-100"
+                >
+                  <div
+                    className={`flex h-48 items-center justify-center bg-gradient-to-br ${event.warna}`}
+                  >
+                    <span className="text-7xl">{event.icon}</span>
                   </div>
 
-                  <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-                    <div>
-                      <p className="text-xs text-slate-400">Harga tiket</p>
-                      <p className="mt-1 font-extrabold text-[#1F52C7]">
-                        {event.harga}
-                      </p>
+                  <div className="p-6">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-[#1F52C7]">
+                        {event.kategori}
+                      </span>
+                      {activeForEvent && (
+                        <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold font-mono text-amber-800">
+                          ⏳ {formatCountdown(rem)}
+                        </span>
+                      )}
                     </div>
 
-                    <Link
-                      to={`/acara/${event.id}`}
-                      state={{ event }}
-                      className="rounded-xl bg-[#1F52C7] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800"
-                    >
-                      Lihat Detail
-                    </Link>
+                    <h3 className="mt-4 text-lg font-extrabold">
+                      {event.nama}
+                    </h3>
+
+                    <div className="mt-4 space-y-2 text-sm text-slate-500">
+                      <p>📅 {event.tanggal}</p>
+                      <p>📍 {event.lokasi}</p>
+                    </div>
+
+                    <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
+                      <div>
+                        <p className="text-xs text-slate-400">Harga tiket</p>
+                        <p className="mt-1 font-extrabold text-[#1F52C7]">
+                          {event.harga}
+                        </p>
+                      </div>
+
+                      {activeForEvent ? (
+                        <Link
+                          to={`/reservasi/checkout/${activeForEvent.id}`}
+                          className="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-amber-600"
+                        >
+                          Lanjutkan
+                        </Link>
+                      ) : (
+                        <Link
+                          to={`/acara/${event.id}`}
+                          state={{ event }}
+                          className="rounded-xl bg-[#1F52C7] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800"
+                        >
+                          Lihat Detail
+                        </Link>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         ) : (
           <div className="mt-10 rounded-2xl bg-white p-12 text-center">

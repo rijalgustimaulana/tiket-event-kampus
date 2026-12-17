@@ -1,9 +1,27 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api";
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from;
+  const fromPath = typeof from?.pathname === "string" ? from.pathname : "";
+
+  const isSafeRedirect =
+    fromPath.startsWith("/") &&
+    !fromPath.startsWith("//") &&
+    fromPath !== "/login" &&
+    fromPath !== "/register";
+
+  const redirectNotice = !isSafeRedirect
+    ? ""
+    : fromPath.startsWith("/panitia")
+      ? "Silakan masuk dengan akun panitia untuk mengakses fitur check-in."
+      : fromPath.startsWith("/reservasi")
+        ? "Silakan masuk terlebih dahulu untuk melanjutkan reservasi tiket."
+        : "";
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
@@ -17,7 +35,10 @@ export default function Login() {
     try {
       const res = await api.post("/login", { email, password });
       const payload = res.data || {};
-      const data = payload.data && typeof payload.data === "object" ? payload.data : payload;
+      const data =
+        payload.data && typeof payload.data === "object"
+          ? payload.data
+          : payload;
 
       const token = data.token ?? data.access_token ?? payload.token ?? "";
       const userObj = data.user ?? payload.user ?? null;
@@ -43,6 +64,8 @@ export default function Login() {
             role: userObj.role ?? role,
           })
         );
+      } else {
+        localStorage.removeItem("user");
       }
 
       if (role) {
@@ -53,10 +76,26 @@ export default function Login() {
 
       const normalizedRole = String(role || "").trim().toLowerCase();
       if (normalizedRole === "panitia") {
-        navigate("/panitia/pilih-event", { replace: true });
-      } else {
-        navigate("/dashboard", { replace: true });
+        if (isSafeRedirect && fromPath.startsWith("/panitia")) {
+          navigate(fromPath + (from.search || ""), {
+            replace: true,
+            state: from.state,
+          });
+        } else {
+          navigate("/panitia/pilih-event", { replace: true });
+        }
+        return;
       }
+
+      if (isSafeRedirect && !fromPath.startsWith("/panitia")) {
+        navigate(fromPath + (from.search || ""), {
+          replace: true,
+          state: from.state,
+        });
+        return;
+      }
+
+      navigate("/acara", { replace: true });
     } catch (err) {
       const serverMessage =
         err?.response?.data?.message ||
@@ -79,9 +118,15 @@ export default function Login() {
             Masuk ke Akun
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Akses dashboard peserta atau halaman scan panitia
+            Akses reservasi peserta atau halaman scan panitia
           </p>
         </div>
+
+        {redirectNotice && (
+          <div className="mb-4 rounded-lg bg-blue-50 border border-blue-200 px-3.5 py-2.5 text-sm text-blue-700">
+            {redirectNotice}
+          </div>
+        )}
 
         {errorMsg && (
           <div className="mb-4 rounded-lg bg-red-50 border border-red-200 px-3.5 py-2.5 text-sm text-red-700">
@@ -129,7 +174,11 @@ export default function Login() {
 
         <p className="text-center text-sm text-slate-600 mt-5">
           Belum punya akun?{" "}
-          <Link to="/register" className="text-blue-600 font-medium hover:underline">
+          <Link
+            to="/register"
+            state={location.state}
+            className="text-blue-600 font-medium hover:underline"
+          >
             Daftar di sini
           </Link>
         </p>
