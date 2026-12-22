@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import LogoutButton from "../components/LogoutButton";
 
@@ -20,6 +21,24 @@ export default function Home() {
   const token = localStorage.getItem("token");
   const isLoggedIn = Boolean(token);
   const isPanitia = isLoggedIn && getStoredRole() === "panitia";
+  const [aktif, setAktif] = useState("beranda");
+
+useEffect(() => {
+  const cekPosisi = () => {
+    const diBawah =
+      window.innerHeight + window.scrollY >= document.body.scrollHeight - 5;
+    let posisi = "beranda";
+    for (const id of ["acara", "tentang"]) {
+      const bagian = document.getElementById(id);
+      if (bagian && bagian.getBoundingClientRect().top <= 120) posisi = id;
+    }
+    setAktif(diBawah ? "tentang" : posisi);
+  };
+
+  cekPosisi();
+  window.addEventListener("scroll", cekPosisi);
+  return () => window.removeEventListener("scroll", cekPosisi);
+}, []);
 
   return (
     <div className="min-h-screen bg-[#ECF2FB] text-[#13294F]">
@@ -33,16 +52,24 @@ export default function Home() {
             </span>
           </Link>
 
-          <div className="hidden items-center gap-8 text-sm font-semibold text-slate-600 md:flex">
-            <a href="#beranda" className="transition hover:text-blue-700">
-              Beranda
-            </a>
-            <a href="#acara" className="transition hover:text-blue-700">
-              Jelajahi Acara
-            </a>
-            <a href="#tentang" className="transition hover:text-blue-700">
-              Tentang
-            </a>
+          <div className="hidden items-center gap-8 text-sm font-semibold md:flex">
+            {[
+              ["beranda", "Beranda"],
+              ["acara", "Jelajahi Acara"],
+              ["tentang", "Tentang"],
+            ].map(([id, label]) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                className={`border-b-2 pb-1 transition hover:!text-blue-700 ${
+                  aktif === id
+                    ? "border-[#1F52C7] !text-[#1F52C7]"
+                    : "border-transparent !text-slate-600"
+                }`}
+              >
+                {label}
+              </a>
+            ))}
           </div>
 
           {isPanitia ? (
@@ -59,7 +86,7 @@ export default function Home() {
             <div className="flex items-center gap-3">
               <Link
                 to="/acara"
-                className="rounded-xl bg-[#1F52C7] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800"
+                className="rounded-xl bg-[#1F52C7] px-5 py-2.5 text-sm font-bold !text-white transition hover:bg-blue-800"
               >
                 Jelajahi Acara
               </Link>
@@ -81,7 +108,7 @@ export default function Home() {
               </Link>
               <Link
                 to="/acara"
-                className="rounded-xl bg-[#1F52C7] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800"
+                className="rounded-xl px-5 py-2.5 text-sm font-bold !text-white bg-[#1F52C7] transition hover:bg-blue-800"
               >
                 Jelajahi Acara
               </Link>
@@ -113,7 +140,7 @@ export default function Home() {
             <div className="mt-8 flex flex-wrap gap-4">
               <Link
                 to="/acara"
-                className="rounded-xl bg-[#1F52C7] px-7 py-3.5 font-bold text-white shadow-lg shadow-blue-200 transition hover:-translate-y-1 hover:bg-blue-800"
+                className="rounded-xl bg-[#1F52C7] px-7 py-3.5 font-bold !text-white shadow-lg shadow-blue-200 transition hover:-translate-y-1 hover:bg-blue-800"
               >
                 Jelajahi Acara
               </Link>

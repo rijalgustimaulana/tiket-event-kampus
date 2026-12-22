@@ -13,6 +13,7 @@ import Reservasi from "./pages/Reservasi";
 import KonfirmasiReservasi from "./pages/KonfirmasiReservasi";
 import CheckoutReservasi from "./CheckoutReservasi";
 import ETicket from "./ETicket";
+import Pembayaran from "./pages/Pembayaran";
 
 const SELECTED_EVENT_KEY = "panitia_selected_event";
 
@@ -51,6 +52,7 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
 
+
         {/* Alur reservasi peserta (wajib login) */}
         <Route
           path="/reservasi/konfirmasi"
@@ -77,6 +79,14 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+  path="/pembayaran"
+  element={
+    <ProtectedRoute>
+      <Pembayaran />
+    </ProtectedRoute>
+  }
+/>
 
         {/* Alur check-in panitia (wajib login & role panitia) */}
         <Route

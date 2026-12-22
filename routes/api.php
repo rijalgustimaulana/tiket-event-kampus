@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\TicketController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\AuthController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\PaymentController;
 
 Route::prefix('v1')->group(function () {
     // Cek koneksi API
@@ -45,7 +46,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/reservasi', [ReservationController::class, 'index']);
         Route::get('/reservasi/{id}', [ReservationController::class, 'show']);
         Route::post('/event/{id}/reservasi', [ReservationController::class, 'store']);
-        Route::post('/reservasi/{id}/konfirmasi', [ReservationController::class, 'confirm']);
+        
 
         // ---------------------------------------------------------------------
         // Job 3 — Anggota 3: Tiket Peserta & Check-In Panitia
@@ -80,5 +81,22 @@ Route::prefix('v1')->group(function () {
         // Manajemen Akun & Role Pengguna
         Route::get('/users', [UserController::class, 'index']);
         Route::patch('/users/{id}/role', [UserController::class, 'updateRole']);
+
+        // Pembayaran
+        Route::post(
+            '/reservasi/{id}/pembayaran',
+            [PaymentController::class, 'store']
+        );
+
+        Route::get(
+            '/pembayaran/{id}',
+            [PaymentController::class, 'show']
+        );
+
+        Route::post(
+            '/pembayaran/{id}/simulasi',
+            [PaymentController::class, 'simulate']
+        );
+
     });
 });

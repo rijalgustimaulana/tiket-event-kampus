@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-
+use Illuminate\Database\Eloquent\Relations\HasOne;
 class Reservasi extends Model
 {
     protected $table = 'reservasi';
@@ -43,5 +43,10 @@ class Reservasi extends Model
     public function tiket(): HasMany
     {
         return $this->hasMany(Tiket::class, 'reservasi_id');
+    }
+
+    public function pembayaran(): HasOne
+    {
+        return $this->hasOne(Pembayaran::class, 'reservasi_id');
     }
 }
