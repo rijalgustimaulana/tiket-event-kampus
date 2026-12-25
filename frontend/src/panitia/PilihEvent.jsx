@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { api } from "../api";
 import LogoutButton from "../components/LogoutButton";
 
 const SELECTED_EVENT_KEY = "panitia_selected_event";
@@ -15,23 +16,27 @@ const FALLBACK_EVENT = {
 export default function PilihEvent() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const navigate = useNavigate();
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    fetch("http://127.0.0.1:8000/api/v1/event", {
-      headers: {
-        Accept: "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    })
-      .then((res) => (res.ok ? res.json() : { data: [] }))
-      .then((json) => {
+    let mounted = true;
+    api.get("/event")
+      .then((res) => {
+        const json = res.data;
         const list = Array.isArray(json) ? json : json.data ?? [];
-        setEvents(list);
+        if (mounted) setEvents(list);
       })
-      .catch(() => setEvents([]))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (mounted) {
+          setError(err?.message || "Gagal memuat daftar event");
+          setEvents([]);
+        }
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+    return () => { mounted = false; };
   }, []);
 
   const handleSelect = (event) => {
@@ -60,6 +65,12 @@ export default function PilihEvent() {
           </div>
           <LogoutButton />
         </div>
+
+        {error && (
+          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
 
         {events.length === 0 ? (
           <div className="bg-white border border-dashed border-slate-300 rounded-xl p-8 text-center shadow-xs">

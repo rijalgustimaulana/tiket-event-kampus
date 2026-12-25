@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -42,108 +42,106 @@ function App() {
   }
 
   return (
-    <BrowserRouter>
-      <Routes>
-        {/* Halaman publik (bebas akses tanpa login) */}
-        <Route path="/" element={<Home />} />
-        <Route path="/acara" element={<JelajahiAcara />} />
-        <Route path="/acara/:id" element={<DetailAcara />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+    <Routes>
+      {/* Halaman publik (bebas akses tanpa login) */}
+      <Route path="/" element={<Home />} />
+      <Route path="/acara" element={<JelajahiAcara />} />
+      <Route path="/acara/:id" element={<DetailAcara />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
 
-        {/* Alur reservasi peserta (wajib login) */}
-        <Route
-          path="/reservasi/konfirmasi"
-          element={
-            <ProtectedRoute>
-              <KonfirmasiReservasi />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/reservasi/:id"
-          element={
-            <ProtectedRoute>
-              <Reservasi />
-            </ProtectedRoute>
-          }
-        />
+      {/* Alur reservasi peserta (wajib login) */}
+      <Route
+        path="/reservasi/konfirmasi"
+        element={
+          <ProtectedRoute>
+            <KonfirmasiReservasi />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/reservasi/:id"
+        element={
+          <ProtectedRoute>
+            <Reservasi />
+          </ProtectedRoute>
+        }
+      />
 
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <Dashboard />
-            </ProtectedRoute>
-          }
-        />
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <Dashboard />
+          </ProtectedRoute>
+        }
+      />
 
-        {/* Alur check-in panitia (wajib login & role panitia) */}
-        <Route
-          path="/panitia"
-          element={<Navigate to="/panitia/pilih-event" replace />}
-        />
-        <Route
-          path="/panitia/pilih-event"
-          element={
-            <ProtectedRoute allowedRole="panitia">
-              <PilihEvent
-                selectedEvent={selectedEvent}
-                onSelectEvent={handleSelectEvent}
-              />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/panitia/scan"
-          element={
-            <ProtectedRoute allowedRole="panitia">
-              <ScanTiket selectedEvent={selectedEvent} />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/reservasi/checkout"
-          element={
-            <ProtectedRoute>
-              <CheckoutReservasi />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/reservasi/checkout/:reservationId"
-          element={
-            <ProtectedRoute>
-              <CheckoutReservasi />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/e-ticket"
-          element={
-            <ProtectedRoute>
-              <ETicket />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/e-ticket/:reservationId"
-          element={
-            <ProtectedRoute>
-              <ETicket />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/tiket-saya"
-          element={
-            <ProtectedRoute>
-              <ETicket />
-            </ProtectedRoute>
-          }
-        />
-      </Routes>
-    </BrowserRouter>
+      {/* Alur check-in panitia (wajib login & role panitia) */}
+      <Route
+        path="/panitia"
+        element={<Navigate to="/panitia/pilih-event" replace />}
+      />
+      <Route
+        path="/panitia/pilih-event"
+        element={
+          <ProtectedRoute allowedRole="panitia">
+            <PilihEvent
+              selectedEvent={selectedEvent}
+              onSelectEvent={handleSelectEvent}
+            />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/panitia/scan"
+        element={
+          <ProtectedRoute allowedRole="panitia">
+            <ScanTiket selectedEvent={selectedEvent} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/reservasi/checkout"
+        element={
+          <ProtectedRoute>
+            <CheckoutReservasi />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/reservasi/checkout/:reservationId"
+        element={
+          <ProtectedRoute>
+            <CheckoutReservasi />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/e-ticket"
+        element={
+          <ProtectedRoute>
+            <ETicket />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/e-ticket/:reservationId"
+        element={
+          <ProtectedRoute>
+            <ETicket />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tiket-saya"
+        element={
+          <ProtectedRoute>
+            <ETicket />
+          </ProtectedRoute>
+        }
+      />
+    </Routes>
   );
 }
 

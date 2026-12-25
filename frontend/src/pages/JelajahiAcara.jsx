@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { api, ValidationError } from "../api";
 import LogoutButton from "../components/LogoutButton";
 import {
   formatCountdown,
@@ -9,57 +10,94 @@ import {
   getUserCollectionSummary,
 } from "../utils/reservationStorage";
 
-const events = [
-  {
-    id: 1,
-    nama: "Seminar Teknologi AI 2026",
-    kategori: "Seminar",
-    tanggal: "20 Desember 2026",
-    lokasi: "Auditorium Kampus",
-    harga: "Gratis",
-    warna: "from-blue-600 to-indigo-700",
-    icon: "🤖",
-  },
-  {
-    id: 2,
-    nama: "Campus Music Festival",
-    kategori: "Musik",
-    tanggal: "22 Desember 2026",
-    lokasi: "Lapangan Utama Kampus",
-    harga: "Rp50.000",
-    warna: "from-purple-600 to-pink-600",
-    icon: "🎵",
-  },
-  {
-    id: 3,
-    nama: "Creative Design Workshop",
-    kategori: "Lokakarya",
-    tanggal: "25 Desember 2026",
-    lokasi: "Gedung Fakultas Teknik",
-    harga: "Rp25.000",
-    warna: "from-cyan-600 to-blue-700",
-    icon: "🎨",
-  },
-  {
-    id: 4,
-    nama: "Campus Sport Competition",
-    kategori: "Olahraga",
-    tanggal: "28 Desember 2026",
-    lokasi: "GOR Kampus",
-    harga: "Rp15.000",
-    warna: "from-orange-500 to-red-600",
-    icon: "⚽",
-  },
-];
+// Fallback warna & icon berdasarkan kategori (untuk kompatibilitas UI)
+const KATEGORI_STYLE = {
+  Seminar: { warna: "from-blue-600 to-indigo-700", icon: "🤖" },
+  Lokakarya: { warna: "from-cyan-600 to-blue-700", icon: "🎨" },
+  Musik: { warna: "from-purple-600 to-pink-600", icon: "🎵" },
+  Olahraga: { warna: "from-orange-500 to-red-600", icon: "⚽" },
+  default: { warna: "from-slate-500 to-slate-700", icon: "🎟️" },
+};
+
+function enrichEvent(event) {
+  const style = KATEGORI_STYLE[event.kategori] || KATEGORI_STYLE.default;
+  return {
+    ...event,
+    warna: event.warna || style.warna,
+    icon: event.icon || style.icon,
+    tanggal: event.tanggal || event.tanggal_mulai || "-",
+    lokasi: event.lokasi || event.location || "-",
+    harga: event.harga || (event.harga_tiket !== undefined ? `Rp${Number(event.harga_tiket).toLocaleString("id-ID")}` : "Gratis"),
+    nama: event.nama || event.judul || event.title || "Acara Tanpa Nama",
+    kategori: event.kategori || event.category || "Umum",
+  };
+}
 
 export default function JelajahiAcara() {
   const [search, setSearch] = useState("");
   const [kategori, setKategori] = useState("Semua");
   const [now, setNow] = useState(() => Date.now());
+  const [events, setEvents] = useState([]);
+  const [kategoriList, setKategoriList] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [tanggalMulaiError, setTanggalMulaiError] = useState("");
 
   const token = localStorage.getItem("token");
   const isLoggedIn = Boolean(token);
   const isPanitia = isLoggedIn && getStoredRole() === "panitia";
+
+  // Fetch kategori event untuk dropdown
+  useEffect(() => {
+    api.get("/kategori-event")
+      .then((res) => {
+        const data = res.data?.data ?? res.data ?? [];
+        const list = Array.isArray(data) ? data.map((k) => k.nama || k.name || k).filter(Boolean) : [];
+        setKategoriList(["Semua", ...new Set(list)]);
+      })
+      .catch(() => {
+        // Fallback ke daftar statis jika gagal
+        setKategoriList(["Semua", "Seminar", "Lokakarya", "Musik", "Olahraga"]);
+      });
+  }, []);
+
+  // Fetch event dengan filter query parameter
+  const fetchEvents = async () => {
+    setLoading(true);
+    setError("");
+    setTanggalMulaiError("");
+
+    const params = new URLSearchParams();
+    if (kategori !== "Semua") params.append("kategori", kategori);
+    // tanggal_mulai bisa ditambahkan nanti jika ada UI date picker
+    // if (tanggalMulai) params.append("tanggal_mulai", tanggalMulai);
+
+    try {
+      const res = await api.get("/event", { params });
+      const data = res.data?.data ?? res.data ?? [];
+      const list = Array.isArray(data) ? data.map(enrichEvent) : [];
+      setEvents(list);
+    } catch (err) {
+      if (err instanceof ValidationError) {
+        // Tangani 422 - tampilkan error field tanggal_mulai jika ada
+        if (err.details?.tanggal_mulai) {
+          setTanggalMulaiError(err.details.tanggal_mulai);
+        } else {
+          setError(err.message || "Format filter tidak valid");
+        }
+        setEvents([]);
+      } else {
+        setError(err?.message || "Gagal memuat daftar acara");
+        setEvents([]);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchEvents();
+  }, [kategori]);
 
   useEffect(() => {
     if (!isLoggedIn) return;
@@ -69,18 +107,12 @@ export default function JelajahiAcara() {
 
   const summary = isLoggedIn ? getUserCollectionSummary(now) : null;
 
+  // Filter lokal hanya untuk search nama (kategori sudah di-filter di server)
   const filteredEvents = useMemo(() => {
-    return events.filter((event) => {
-      const cocokNama = event.nama
-        .toLowerCase()
-        .includes(search.toLowerCase());
-
-      const cocokKategori =
-        kategori === "Semua" || event.kategori === kategori;
-
-      return cocokNama && cocokKategori;
-    });
-  }, [search, kategori]);
+    return events.filter((event) =>
+      event.nama.toLowerCase().includes(search.toLowerCase())
+    );
+  }, [search, events]);
 
   return (
     <div className="min-h-screen bg-[#ECF2FB] text-[#13294F]">
@@ -225,13 +257,23 @@ export default function JelajahiAcara() {
             onChange={(e) => setKategori(e.target.value)}
             className="rounded-xl border border-blue-100 bg-white px-5 py-3 outline-none focus:border-blue-500"
           >
-            <option>Semua</option>
-            <option>Seminar</option>
-            <option>Lokakarya</option>
-            <option>Musik</option>
-            <option>Olahraga</option>
+            {kategoriList.map((k) => (
+              <option key={k} value={k}>{k}</option>
+            ))}
           </select>
         </div>
+
+        {tanggalMulaiError && (
+          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {tanggalMulaiError}
+          </div>
+        )}
+
+        {error && (
+          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
 
         <div className="mt-10 flex items-center justify-between">
           <h2 className="text-xl font-extrabold">Daftar Acara</h2>
@@ -240,7 +282,21 @@ export default function JelajahiAcara() {
           </span>
         </div>
 
-        {filteredEvents.length > 0 ? (
+        {loading ? (
+          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((i) => (
+              <article key={i} className="overflow-hidden rounded-2xl border border-blue-100 bg-white animate-pulse">
+                <div className="flex h-48 bg-slate-200" />
+                <div className="p-6 space-y-4">
+                  <div className="h-4 bg-slate-200 rounded w-3/4" />
+                  <div className="h-6 bg-slate-200 rounded w-1/2" />
+                  <div className="h-4 bg-slate-200 rounded w-1/3" />
+                  <div className="h-4 bg-slate-200 rounded w-1/4" />
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : filteredEvents.length > 0 ? (
           <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filteredEvents.map((event) => {
               const activeForEvent = summary?.activeReservations.find(

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { Html5Qrcode } from "html5-qrcode";
+import { api, ConflictError } from "../api";
 
 const SELECTED_EVENT_KEY = "panitia_selected_event";
 
@@ -98,32 +99,31 @@ export default function ScanTiket({ selectedEvent }) {
 
       setSubmitting(true);
       try {
-        const token = localStorage.getItem("token");
-        const res = await fetch(`http://127.0.0.1:8000/api/v1/event/${activeEvent.id}/check-in`, {
-          method: "POST",
-          headers: {
-            Accept: "application/json",
-            "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: JSON.stringify({
-            kode: code,
-            ticket_code: code,
-          }),
+        const res = await api.post(`/event/${activeEvent.id}/check-in`, {
+          kode: code,
+          ticket_code: code,
         });
 
-        const payload = await res.json().catch(() => ({}));
+        const payload = res.data || {};
         setFeedback(buildFeedback(res.status, payload, code));
       } catch (err) {
-        setFeedback({
-          status: 503,
-          bg: "#b91c1c",
-          badge: "KONEKSI GAGAL",
-          headline: "GAGAL MENGHUBUNGI SERVER",
-          primary: err.message || "Periksa koneksi backend API.",
-          secondary: `Kode: ${code}`,
-          codeText: "",
-        });
+        if (err instanceof ConflictError) {
+          // 409 sudah ditangani interceptor, payload di err.payload
+          setFeedback(buildFeedback(409, err.payload, code));
+        } else if (err?.response?.status) {
+          const payload = err.response.data || {};
+          setFeedback(buildFeedback(err.response.status, payload, code));
+        } else {
+          setFeedback({
+            status: 503,
+            bg: "#b91c1c",
+            badge: "KONEKSI GAGAL",
+            headline: "GAGAL MENGHUBUNGI SERVER",
+            primary: err.message || "Periksa koneksi backend API.",
+            secondary: `Kode: ${code}`,
+            codeText: "",
+          });
+        }
       } finally {
         setSubmitting(false);
       }

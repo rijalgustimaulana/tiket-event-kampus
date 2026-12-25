@@ -1,4 +1,5 @@
 import { Navigate, useLocation } from "react-router-dom";
+import AccessDenied from "../components/AccessDenied";
 
 function getStoredUser() {
   try {
@@ -21,7 +22,6 @@ function getNormalizedRole(user) {
 export default function ProtectedRoute({
   user: userProp,
   allowedRole = null,
-  unauthorizedTo = "/",
   children,
 }) {
   const location = useLocation();
@@ -37,7 +37,7 @@ export default function ProtectedRoute({
   if (allowedRole) {
     const expectedRole = String(allowedRole).trim().toLowerCase();
     if (role !== expectedRole) {
-      return <Navigate to={unauthorizedTo} replace />;
+      return <AccessDenied message="Halaman ini hanya dapat diakses oleh panitia." />;
     }
   }
 

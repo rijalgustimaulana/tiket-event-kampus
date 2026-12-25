@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
+import { api } from "../api";
 import LogoutButton from "../components/LogoutButton";
 import {
   formatCountdown,
@@ -9,14 +10,99 @@ import {
   getUserCollectionSummary,
 } from "../utils/reservationStorage";
 
+// Fallback warna & icon berdasarkan kategori
+const KATEGORI_STYLE = {
+  Seminar: { warna: "from-blue-600 to-indigo-700", icon: "🤖" },
+  Lokakarya: { warna: "from-cyan-600 to-blue-700", icon: "🎨" },
+  Musik: { warna: "from-purple-600 to-pink-600", icon: "🎵" },
+  Olahraga: { warna: "from-orange-500 to-red-600", icon: "⚽" },
+  default: { warna: "from-slate-500 to-slate-700", icon: "🎟️" },
+};
+
+function enrichEvent(event) {
+  const style = KATEGORI_STYLE[event.kategori] || KATEGORI_STYLE.default;
+  return {
+    ...event,
+    warna: event.warna || style.warna,
+    icon: event.icon || style.icon,
+    tanggal: event.tanggal || event.tanggal_mulai || "-",
+    lokasi: event.lokasi || event.location || "-",
+    harga: event.harga || (event.harga_tiket !== undefined ? `Rp${Number(event.harga_tiket).toLocaleString("id-ID")}` : "Gratis"),
+    nama: event.nama || event.judul || event.title || "Acara Tanpa Nama",
+    kategori: event.kategori || event.category || "Umum",
+  };
+}
+
 export default function DetailAcara() {
   const { id } = useParams();
   const location = useLocation();
-  const event = location.state?.event;
+  const eventFromState = location.state?.event;
 
   const [now, setNow] = useState(() => Date.now());
+  const [event, setEvent] = useState(null);
+  const [kategoriTiket, setKategoriTiket] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notFound, setNotFound] = useState(false);
+
   const isLoggedIn = Boolean(localStorage.getItem("token"));
   const isPanitia = isLoggedIn && getStoredRole() === "panitia";
+
+  // Fetch event detail + kategori tiket
+  useEffect(() => {
+    let mounted = true;
+    setLoading(true);
+    setError("");
+    setNotFound(false);
+
+    const fetchData = async () => {
+      try {
+        // Fetch event detail
+        const eventRes = await api.get(`/event/${id}`);
+        const eventData = eventRes.data?.data ?? eventRes.data ?? null;
+        if (!eventData) throw new Error("Event tidak ditemukan");
+
+        const enriched = enrichEvent(eventData);
+        if (mounted) setEvent(enriched);
+
+        // Fetch kategori tiket (sisa kuota per kategori)
+        try {
+          const ktRes = await api.get(`/event/${id}/kategori-tiket`);
+          const ktData = ktRes.data?.data ?? ktRes.data ?? [];
+          if (mounted) setKategoriTiket(Array.isArray(ktData) ? ktData : []);
+        } catch {
+          if (mounted) setKategoriTiket([]);
+        }
+      } catch (err) {
+        if (!mounted) return;
+        if (err?.response?.status === 404) {
+          setNotFound(true);
+        } else {
+          setError(err?.message || "Gagal memuat detail acara");
+        }
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+
+    // Jika sudah ada data dari state (navigasi dari JelajahiAcara), gunakan dulu
+    // lalu refresh dari server untuk data terbaru (kuota, dll)
+    if (eventFromState && String(eventFromState.id) === id) {
+      setEvent(enrichEvent(eventFromState));
+      // Fetch kategori tiket saja untuk data kuota terbaru
+      api.get(`/event/${id}/kategori-tiket`)
+        .then((res) => {
+          const data = res.data?.data ?? res.data ?? [];
+          if (mounted) setKategoriTiket(Array.isArray(data) ? data : []);
+        })
+        .catch(() => { if (mounted) setKategoriTiket([]); })
+        .finally(() => { if (mounted) setLoading(false); });
+    } else {
+      fetchData();
+    }
+
+    return () => { mounted = false; };
+  }, [id, eventFromState]);
 
   useEffect(() => {
     if (!isLoggedIn) return;
@@ -24,7 +110,23 @@ export default function DetailAcara() {
     return () => clearInterval(interval);
   }, [isLoggedIn]);
 
-  if (!event || String(event.id) !== id) {
+  // Loading state
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#ECF2FB] flex items-center justify-center">
+        <div className="animate-pulse max-w-6xl mx-auto px-6 py-12">
+          <div className="h-8 bg-slate-200 rounded w-1/4 mb-8" />
+          <div className="grid gap-8 lg:grid-cols-[1.5fr_1fr]">
+            <div className="h-96 bg-slate-200 rounded-3xl" />
+            <div className="h-96 bg-slate-200 rounded-3xl" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 404 Not Found
+  if (notFound || !event) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#ECF2FB] px-6 text-center">
         <div className="text-6xl">🔍</div>
@@ -32,8 +134,27 @@ export default function DetailAcara() {
           Detail acara tidak ditemukan
         </h1>
         <p className="mt-2 text-slate-500">
-          Silakan pilih acara kembali dari halaman Jelajahi Acara.
+          Acara dengan ID tersebut tidak ada atau sudah dihapus.
         </p>
+        <Link
+          to="/acara"
+          className="mt-6 rounded-xl bg-[#1F52C7] px-6 py-3 font-bold text-white hover:bg-blue-800"
+        >
+          Kembali ke Daftar Acara
+        </Link>
+      </div>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#ECF2FB] px-6 text-center">
+        <div className="text-6xl">⚠️</div>
+        <h1 className="mt-5 text-2xl font-extrabold text-[#13294F]">
+          Gagal memuat detail acara
+        </h1>
+        <p className="mt-2 text-slate-500">{error}</p>
         <Link
           to="/acara"
           className="mt-6 rounded-xl bg-[#1F52C7] px-6 py-3 font-bold text-white hover:bg-blue-800"
@@ -50,6 +171,12 @@ export default function DetailAcara() {
   const remSeconds = activeRes
     ? getRemainingSeconds(activeRes.expiresAt, now)
     : 0;
+
+  // Hitung total sisa kuota dari kategori tiket (server)
+  const totalSisaKuotaServer = kategoriTiket.reduce((sum, kt) => {
+    const sisa = Number(kt.sisa_kuota ?? kt.remaining_quota ?? kt.kuota_tersisa ?? 0);
+    return sum + sisa;
+  }, 0);
 
   return (
     <div className="min-h-screen bg-[#ECF2FB] text-[#13294F]">
@@ -180,6 +307,43 @@ export default function DetailAcara() {
               </h2>
 
               <div className="my-6 border-t border-slate-100" />
+
+              {/* Kategori Tiket & Sisa Kuota dari Server */}
+              {kategoriTiket.length > 0 && (
+                <div className="mb-6">
+                  <h3 className="font-extrabold">Kategori Tiket &amp; Sisa Kuota</h3>
+                  <div className="mt-3 space-y-3">
+                    {kategoriTiket.map((kt, idx) => {
+                      const nama = kt.nama || kt.name || kt.kategori || `Kategori ${idx + 1}`;
+                      const sisa = Number(kt.sisa_kuota ?? kt.remaining_quota ?? kt.kuota_tersisa ?? 0);
+                      const total = Number(kt.total_kuota ?? kt.quota ?? kt.kuota ?? 0);
+                      const harga = kt.harga_tiket !== undefined ? `Rp${Number(kt.harga_tiket).toLocaleString("id-ID")}` : (kt.harga || "Gratis");
+                      const habis = sisa === 0;
+                      return (
+                        <div
+                          key={kt.id ?? idx}
+                          className={`rounded-xl p-4 border ${habis ? "border-emerald-200 bg-emerald-50" : "border-blue-100 bg-white"}`}
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div>
+                              <p className="font-bold text-[#13294F]">{nama}</p>
+                              <p className="text-xs text-slate-500">{harga}</p>
+                            </div>
+                            <div className="text-right">
+                              <p className={`font-extrabold ${habis ? "text-emerald-700" : "text-[#1F52C7]"}`}>
+                                Sisa: {sisa} {total > 0 ? `dari ${total}` : ""}
+                              </p>
+                              {habis && (
+                                <p className="text-xs font-semibold text-emerald-700">Kuota habis</p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <h3 className="font-extrabold">Ringkasan Acara</h3>
 
