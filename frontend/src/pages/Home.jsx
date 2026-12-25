@@ -1,25 +1,11 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import LogoutButton from "../components/LogoutButton";
-
-function getStoredRole() {
-  try {
-    const rawUser = localStorage.getItem("user");
-    const user = rawUser ? JSON.parse(rawUser) : null;
-    const raw =
-      user?.role?.name ??
-      user?.role ??
-      localStorage.getItem("role") ??
-      "";
-    return String(raw).trim().toLowerCase();
-  } catch {
-    return String(localStorage.getItem("role") || "").trim().toLowerCase();
-  }
-}
+import { useAuth } from "../context/AuthContext";
 
 export default function Home() {
-  const token = localStorage.getItem("token");
-  const isLoggedIn = Boolean(token);
-  const isPanitia = isLoggedIn && getStoredRole() === "panitia";
+  const { isAuthenticated, isPanitia, logout } = useAuth();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   return (
     <div className="min-h-screen bg-[#ECF2FB] text-[#13294F]">
@@ -33,61 +19,55 @@ export default function Home() {
             </span>
           </Link>
 
+          {/* Desktop Nav */}
           <div className="hidden items-center gap-8 text-sm font-semibold text-slate-600 md:flex">
-            <a href="#beranda" className="transition hover:text-blue-700">
-              Beranda
-            </a>
-            <a href="#acara" className="transition hover:text-blue-700">
-              Jelajahi Acara
-            </a>
-            <a href="#tentang" className="transition hover:text-blue-700">
-              Tentang
-            </a>
+            <a href="#beranda" className="transition hover:text-blue-700">Beranda</a>
+            <a href="#cara-kerja" className="transition hover:text-blue-700">Cara Kerja</a>
+            <a href="#acara" className="transition hover:text-blue-700">Acara</a>
           </div>
 
-          {isPanitia ? (
-            <div className="flex items-center gap-3">
-              <Link
-                to="/panitia/pilih-event"
-                className="rounded-xl bg-[#1F52C7] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800"
-              >
-                Panel Panitia
-              </Link>
-              <LogoutButton className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-600 transition hover:bg-rose-50 cursor-pointer" />
-            </div>
-          ) : isLoggedIn ? (
-            <div className="flex items-center gap-3">
-              <Link
-                to="/acara"
-                className="rounded-xl bg-[#1F52C7] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800"
-              >
-                Jelajahi Acara
-              </Link>
-              <LogoutButton className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-600 transition hover:bg-rose-50 cursor-pointer" />
-            </div>
-          ) : (
-            <div className="flex items-center gap-3">
-              <Link
-                to="/panitia/pilih-event"
-                className="hidden px-3 py-2 text-sm font-semibold text-slate-600 transition hover:text-blue-700 md:block"
-              >
-                Check-in
-              </Link>
-              <Link
-                to="/login"
-                className="hidden px-4 py-2 text-sm font-bold text-[#1F52C7] sm:block"
-              >
-                Masuk
-              </Link>
-              <Link
-                to="/acara"
-                className="rounded-xl bg-[#1F52C7] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800"
-              >
-                Jelajahi Acara
-              </Link>
-            </div>
-          )}
+          <div className="hidden md:flex items-center gap-3">
+            {isPanitia ? (
+              <>
+                <Link to="/panitia/pilih-event" className="rounded-xl bg-[#1F52C7] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800">Panel Panitia</Link>
+                <LogoutButton className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-600 transition hover:bg-rose-50 cursor-pointer" />
+              </>
+            ) : isAuthenticated ? (
+              <>
+                <Link to="/acara" className="rounded-xl bg-[#1F52C7] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800">Jelajahi Acara</Link>
+                <LogoutButton className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-600 transition hover:bg-rose-50 cursor-pointer" />
+              </>
+            ) : (
+              <>
+                <Link to="/panitia/pilih-event" className="px-3 py-2 text-sm font-semibold text-slate-600 transition hover:text-blue-700">Check-in</Link>
+                <Link to="/login" className="px-4 py-2 text-sm font-bold text-[#1F52C7]">Masuk</Link>
+                <Link to="/acara" className="rounded-xl bg-[#1F52C7] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-blue-800">Jelajahi</Link>
+              </>
+            )}
+          </div>
+
+          {/* Hamburger */}
+          <button className="md:hidden p-2 text-slate-600" onClick={() => setIsMenuOpen(!isMenuOpen)}>
+            {isMenuOpen ? "✕" : "☰"}
+          </button>
         </nav>
+
+        {/* Mobile Menu */}
+        {isMenuOpen && (
+          <div className="md:hidden bg-white border-t border-slate-100 p-6 flex flex-col gap-4">
+            <a href="#beranda" onClick={() => setIsMenuOpen(false)}>Beranda</a>
+            <a href="#acara" onClick={() => setIsMenuOpen(false)}>Acara</a>
+            <hr />
+            {isAuthenticated ? (
+              <button onClick={() => { logout(); setIsMenuOpen(false); }} className="text-rose-600 font-bold">Logout</button>
+            ) : (
+              <>
+                <Link to="/login" onClick={() => setIsMenuOpen(false)}>Masuk</Link>
+                <Link to="/panitia/pilih-event" onClick={() => setIsMenuOpen(false)}>Check-in Panitia</Link>
+              </>
+            )}
+          </div>
+        )}
       </header>
 
       {/* Hero */}
