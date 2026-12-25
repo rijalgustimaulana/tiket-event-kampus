@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { api, ConflictError, ValidationError } from "../api";
 import LogoutButton from "../components/LogoutButton";
 import {
   cancelReservation,
@@ -24,9 +25,11 @@ export default function Reservasi() {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const event = location.state?.event;
+  const eventState = location.state?.event;
   const storedUser = getStoredUser();
 
+  const [event, setEvent] = useState(eventState || null);
+  const [loadingEvent, setLoadingEvent] = useState(!eventState);
   const [now, setNow] = useState(() => Date.now());
   const [nama, setNama] = useState(
     () => storedUser?.nama || storedUser?.name || ""
@@ -35,6 +38,27 @@ export default function Reservasi() {
   const [telepon, setTelepon] = useState("");
   const [jumlah, setJumlah] = useState("1");
   const [errorMsg, setErrorMsg] = useState("");
+  const [validationErrors, setValidationErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    if (!event) {
+      setLoadingEvent(true);
+      api.get(`/event/${id}`)
+        .then((res) => {
+          const data = res.data?.data ?? res.data ?? null;
+          if (mounted && data) setEvent(data);
+        })
+        .catch(() => {
+          if (mounted) setErrorMsg("Gagal memuat detail event.");
+        })
+        .finally(() => {
+          if (mounted) setLoadingEvent(false);
+        });
+    }
+    return () => { mounted = false; };
+  }, [id, event]);
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 1000);
@@ -76,26 +100,59 @@ export default function Reservasi() {
   const qty = Math.min(Number(jumlah) || 1, maxSelectable);
   const total = harga * qty;
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setErrorMsg("");
+    setValidationErrors({});
+    setSubmitting(true);
 
-    const result = createReservation({
-      event,
-      nama,
-      email,
-      telepon,
-      jumlah: qty,
-    });
+    try {
+      const res = await api.post(`/event/${event.id}/reservasi`, {
+        nama,
+        email,
+        telepon,
+        jumlah: qty,
+        qty,
+      });
 
-    if (!result.ok) {
-      setErrorMsg(result.message);
-      return;
+      const payload = res.data || {};
+      const reservationData = payload.data ?? payload;
+
+      const expiresAt = reservationData.expires_at
+        ? new Date(reservationData.expires_at).getTime()
+        : Date.now() + 10 * 60 * 1000;
+
+      const normalizedReservation = {
+        id: reservationData.id || reservationData.reservation_id || `RSV-${Date.now()}`,
+        event,
+        nama: reservationData.nama || nama,
+        email: reservationData.email || email,
+        telepon: reservationData.telepon || telepon,
+        jumlah: reservationData.jumlah || qty,
+        total: reservationData.total || total,
+        expiresAt,
+        status: "aktif",
+      };
+
+      navigate(`/reservasi/checkout/${normalizedReservation.id}`, {
+        state: { reservation: normalizedReservation },
+      });
+    } catch (err) {
+      if (err instanceof ValidationError) {
+        setErrorMsg(err.message || "Validasi gagal. Periksa kembali form Anda.");
+        setValidationErrors(err.details || {});
+      } else if (err instanceof ConflictError) {
+        setErrorMsg(err.message || "Konflik aturan bisnis: Kuota habis atau melebihi batas maksimal 2 tiket.");
+      } else {
+        setErrorMsg(
+          err?.response?.data?.message ||
+            err?.message ||
+            "Gagal melakukan reservasi. Silakan coba lagi."
+        );
+      }
+    } finally {
+      setSubmitting(false);
     }
-
-    navigate(`/reservasi/checkout/${result.reservation.id}`, {
-      state: { reservation: result.reservation },
-    });
   }
 
   function handleBatalkanLama() {
@@ -251,6 +308,9 @@ export default function Reservasi() {
                     placeholder="Masukkan nama lengkap"
                     className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   />
+                  {validationErrors.nama && (
+                    <p className="mt-1 text-xs text-red-600">{Array.isArray(validationErrors.nama) ? validationErrors.nama[0] : validationErrors.nama}</p>
+                  )}
                 </div>
 
                 <div>
@@ -263,6 +323,9 @@ export default function Reservasi() {
                     placeholder="nama@email.com"
                     className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   />
+                  {validationErrors.email && (
+                    <p className="mt-1 text-xs text-red-600">{Array.isArray(validationErrors.email) ? validationErrors.email[0] : validationErrors.email}</p>
+                  )}
                 </div>
 
                 <div>
@@ -277,6 +340,9 @@ export default function Reservasi() {
                     placeholder="Contoh: 081234567890"
                     className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   />
+                  {validationErrors.telepon && (
+                    <p className="mt-1 text-xs text-red-600">{Array.isArray(validationErrors.telepon) ? validationErrors.telepon[0] : validationErrors.telepon}</p>
+                  )}
                 </div>
 
                 <div>
@@ -293,14 +359,18 @@ export default function Reservasi() {
                       <option value="2">2 Tiket</option>
                     )}
                   </select>
+                  {validationErrors.jumlah && (
+                    <p className="mt-1 text-xs text-red-600">{Array.isArray(validationErrors.jumlah) ? validationErrors.jumlah[0] : validationErrors.jumlah}</p>
+                  )}
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="mt-8 w-full rounded-xl bg-[#1F52C7] px-6 py-4 font-bold text-white transition hover:bg-blue-800 cursor-pointer"
+                disabled={submitting}
+                className="mt-8 w-full rounded-xl bg-[#1F52C7] px-6 py-4 font-bold text-white transition hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
               >
-                Lanjutkan ke Checkout (Tahan 10 Menit)
+                {submitting ? "Memproses Reservasi..." : "Lanjutkan ke Checkout (Tahan 10 Menit)"}
               </button>
             </form>
 

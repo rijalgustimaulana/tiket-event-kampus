@@ -152,26 +152,37 @@ export default function CheckoutReservasi() {
   const isCancelled = reservasi.status === "dibatalkan";
   const isUrgent = !isExpired && !isCancelled && sisaWaktu <= 120;
 
-  function handleKonfirmasi() {
+  async function handleKonfirmasi() {
     if (submitting) return;
     setErrorMsg("");
     setSubmitting(true);
 
     try {
-      const result = confirmReservation(reservasi.id);
-      if (!result.ok) {
-        setErrorMsg(result.message);
-        setReservasi(getReservationById(reservasi.id, Date.now()));
-        return;
-      }
+      // Sesuai kontrak: POST /api/v1/reservasi/{id}/konfirmasi
+      const res = await api.post(`/reservasi/${reservasi.id}/konfirmasi`, {});
+      const payload = res.data || {};
+      const confirmedData = payload.data ?? payload;
 
-      navigate(`/e-ticket/${result.reservation.id}`, {
+      navigate(`/e-ticket/${reservasi.id}`, {
         replace: true,
         state: {
-          justConfirmed: !result.alreadyConfirmed,
-          reservationId: result.reservation.id,
+          justConfirmed: true,
+          reservationId: reservasi.id,
+          tickets: confirmedData.tiket ?? confirmedData.tickets ?? [],
         },
       });
+    } catch (err) {
+      const status = err?.response?.status;
+      if (status === 409 || status === 410) {
+        setErrorMsg("Waktu reservasi telah habis atau kedaluwarsa (410 Gone / 409 Conflict). Silakan pesan ulang.");
+        setReservasi((prev) => ({ ...prev, status: "kedaluwarsa" }));
+      } else {
+        setErrorMsg(
+          err?.response?.data?.message ||
+            err?.message ||
+            "Gagal mengonfirmasi reservasi."
+        );
+      }
     } finally {
       setSubmitting(false);
     }

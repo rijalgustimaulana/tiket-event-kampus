@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
+import { api } from "./api";
 import LogoutButton from "./components/LogoutButton";
 import {
   cancelReservation,
@@ -31,7 +32,8 @@ export default function ETicket() {
   const justConfirmed = Boolean(location.state?.justConfirmed);
 
   const [now, setNow] = useState(() => Date.now());
-  const [tickets, setTickets] = useState(() => getUserTickets());
+  const [tickets, setTickets] = useState([]);
+  const [loadingTickets, setLoadingTickets] = useState(true);
   const [reservations, setReservations] = useState(() =>
     getUserReservations(Date.now())
   );
@@ -40,19 +42,56 @@ export default function ETicket() {
 
   const [activeTab, setActiveTab] = useState(() => {
     if (reservationId) return "tickets";
-    const initTickets = getUserTickets();
-    const initActive = getUserReservations(Date.now()).filter(
-      (r) => r.status === "aktif" && Number(r.expiresAt) > Date.now()
-    );
-    if (initTickets.length === 0 && initActive.length > 0) return "pending";
     return "tickets";
   });
 
   useEffect(() => {
+    let mounted = true;
+    setLoadingTickets(true);
+    api.get("/tiket")
+      .then((res) => {
+        const payload = res.data || {};
+        const data = payload.data ?? payload;
+        const list = Array.isArray(data) ? data : [];
+        if (mounted && list.length > 0) {
+          // Normalisasi tiket dari server
+          const normalized = list.map((t) => ({
+            id: t.id || t.ticket_id,
+            kode: t.kode || t.ticket_code || t.code,
+            reservationId: t.reservation_id || t.reservasi_id,
+            event: t.event || {
+              id: t.event_id,
+              nama: t.event_name || t.event?.nama,
+              tanggal: t.tanggal || t.event_date,
+              lokasi: t.lokasi || t.event_location,
+            },
+            namaPemesan: t.nama_pemesan || t.participant_name || t.name,
+            emailPemesan: t.email_pemesan || t.email,
+            kategoriTiket: t.kategori_tiket || t.ticket_category || "Umum",
+            hargaSatuan: t.harga_satuan || t.price || 0,
+            nomorKursi: t.nomor_kursi || t.seat_number || 1,
+            totalTiketPesanan: t.total_tiket_pesanan || 1,
+            status: t.status || "valid",
+            issuedAt: t.issued_at ? new Date(t.issued_at).getTime() : Date.now(),
+          }));
+          setTickets(normalized);
+        } else if (mounted) {
+          // Fallback ke local storage jika server kosong
+          setTickets(getUserTickets());
+        }
+      })
+      .catch(() => {
+        if (mounted) setTickets(getUserTickets());
+      })
+      .finally(() => {
+        if (mounted) setLoadingTickets(false);
+      });
+
     setShowAll(!reservationId);
     if (reservationId) setActiveTab("tickets");
-    setTickets(getUserTickets());
     setReservations(getUserReservations(Date.now()));
+
+    return () => { mounted = false; };
   }, [reservationId]);
 
   useEffect(() => {

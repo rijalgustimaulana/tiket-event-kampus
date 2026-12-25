@@ -56,21 +56,17 @@ export default function Dashboard() {
       }
 
       try {
-        const token = localStorage.getItem("token");
-        const res = await api.get("/my-tickets", {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-        const list = Array.isArray(res.data)
-          ? res.data
-          : Array.isArray(res.data?.data)
-          ? res.data.data
-          : [];
+        const res = await api.get("/tiket");
+        const payload = res.data || {};
+        const data = payload.data ?? payload;
+        const list = Array.isArray(data) ? data : [];
         if (active) setTickets(list);
       } catch (err) {
         if (active) {
           setErrorMsg(
             err?.response?.data?.message ||
-              "Data tiket belum tersedia atau endpoint dashboard sedang disesuaikan."
+              err?.message ||
+              "Gagal memuat daftar tiket peserta."
           );
         }
       } finally {
@@ -118,9 +114,17 @@ export default function Dashboard() {
         </div>
 
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-          <h2 className="text-lg font-bold text-slate-800 mb-4">
-            Tiket Event Saya
-          </h2>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-bold text-slate-800">
+              Tiket Event Saya
+            </h2>
+            <Link
+              to="/e-ticket"
+              className="text-sm font-bold text-blue-600 hover:underline"
+            >
+              Buka E-Ticket Lengkap →
+            </Link>
+          </div>
 
           {loading && <p className="text-sm text-slate-500">Memuat data tiket...</p>}
 
@@ -131,9 +135,17 @@ export default function Dashboard() {
           )}
 
           {!loading && !errorMsg && tickets.length === 0 && (
-            <p className="text-sm text-slate-500">
-              Belum ada tiket event yang terdaftar pada akun ini.
-            </p>
+            <div className="text-center py-6">
+              <p className="text-sm text-slate-500 mb-4">
+                Belum ada tiket event yang terdaftar pada akun ini.
+              </p>
+              <Link
+                to="/acara"
+                className="inline-block px-5 py-2.5 bg-blue-600 text-white text-sm font-bold rounded-xl hover:bg-blue-700 transition"
+              >
+                Jelajahi Acara
+              </Link>
+            </div>
           )}
 
           {!loading && tickets.length > 0 && (
@@ -141,16 +153,29 @@ export default function Dashboard() {
               {tickets.map((ticket, idx) => (
                 <div
                   key={ticket.id ?? ticket.ticket_code ?? idx}
-                  className="p-4 rounded-xl border border-slate-200 bg-slate-50"
+                  className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-col justify-between"
                 >
-                  <div className="font-bold text-slate-900">
-                    {ticket.event_name || ticket.event?.name || `Event #${ticket.event_id ?? idx + 1}`}
+                  <div>
+                    <div className="font-bold text-slate-900">
+                      {ticket.event?.nama || ticket.event_name || ticket.event?.name || `Event #${ticket.event_id ?? idx + 1}`}
+                    </div>
+                    <div className="text-xs text-slate-600 mt-1">
+                      Kategori: {ticket.kategori_tiket || ticket.ticket_category || ticket.category || "Umum"}
+                    </div>
+                    <div className="text-xs font-mono text-blue-700 mt-2 font-bold">
+                      {ticket.kode || ticket.ticket_code || ticket.code || "-"}
+                    </div>
                   </div>
-                  <div className="text-xs text-slate-600 mt-1">
-                    Kategori: {ticket.ticket_category || ticket.category || "Umum"}
-                  </div>
-                  <div className="text-xs font-mono text-blue-700 mt-2">
-                    {ticket.ticket_code || ticket.code || "-"}
+                  <div className="mt-4 pt-3 border-t border-slate-200 flex items-center justify-between">
+                    <span className="text-xs font-semibold px-2 py-1 rounded bg-emerald-100 text-emerald-800">
+                      {ticket.status || "valid"}
+                    </span>
+                    <Link
+                      to={`/e-ticket/${ticket.reservation_id || ticket.reservationId || ""}`}
+                      className="text-xs font-bold text-blue-600 hover:underline"
+                    >
+                      Lihat QR →
+                    </Link>
                   </div>
                 </div>
               ))}
